@@ -1,0 +1,232 @@
+.studio-shell {
+  display: grid;
+  grid-template-columns: 72% 28%;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--black);
+  color: var(--text-dark);
+}
+
+.studio-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--black);
+}
+
+#seatCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+#seatCanvas.is-dragging {
+  cursor: grabbing;
+}
+
+#seatCanvas.is-pointer {
+  cursor: pointer;
+}
+
+.studio-topbar {
+  position: absolute;
+  top: var(--s-16);
+  left: var(--s-16);
+  right: var(--s-16);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-12);
+  pointer-events: none;
+}
+
+.studio-topbar > * {
+  pointer-events: auto;
+}
+
+.studio-brand {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-12);
+  background: var(--booth);
+  border: 1px solid var(--line-dark);
+  border-radius: var(--r-btn);
+  padding: var(--s-8) var(--s-16);
+}
+
+.studio-brand a {
+  color: var(--text-dark);
+  text-decoration: none;
+  font-family: var(--f-display);
+  font-size: var(--t-20);
+}
+
+.studio-legend {
+  display: flex;
+  align-items: center;
+  gap: var(--s-16);
+  background: var(--booth);
+  border: 1px solid var(--line-dark);
+  border-radius: var(--r-btn);
+  padding: var(--s-8) var(--s-16);
+  font-size: var(--t-14);
+  color: var(--text-dark-muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-8);
+}
+
+.legend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.legend-dot.free { background: #C8CCD8; }
+.legend-dot.selected { background: var(--light); }
+.legend-dot.taken { background: #363B4D; }
+
+.studio-controls {
+  position: absolute;
+  left: var(--s-16);
+  bottom: var(--s-16);
+  display: flex;
+  gap: var(--s-8);
+}
+
+.ctrl-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-btn);
+  border: 1px solid var(--line-dark-strong);
+  background: var(--booth);
+  color: var(--text-dark);
+  font-family: var(--f-data);
+  font-size: var(--t-16);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color var(--fast) var(--ease);
+}
+
+.ctrl-btn:hover {
+  border-color: var(--light);
+}
+
+.inspector {
+  background: var(--booth);
+  border-left: 1px solid var(--line-dark);
+  padding: var(--s-24);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-24);
+  overflow-y: auto;
+}
+
+.inspector-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: var(--s-16);
+  border-bottom: 1px solid var(--line-dark);
+}
+
+.inspector-seat {
+  font-size: var(--t-31);
+  color: var(--text-dark);
+}
+
+.inspector-price {
+  font-size: var(--t-20);
+  color: var(--light);
+}
+
+.pov-placeholder {
+  border: 1px solid var(--line-dark);
+  border-radius: var(--r-btn);
+  background: var(--black);
+  padding: var(--s-24);
+  text-align: center;
+  color: var(--text-dark-muted);
+  font-size: var(--t-14);
+}
+
+.selected-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-12);
+  flex: 1;
+}
+
+.selected-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-8);
+}
+
+.selected-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--s-12) var(--s-16);
+  border: 1px solid var(--line-dark-strong);
+  border-radius: var(--r-btn);
+  background: var(--black);
+}
+
+.remove-seat {
+  background: transparent;
+  border: 0;
+  color: var(--text-dark-muted);
+  font-size: var(--t-16);
+  cursor: pointer;
+  padding: var(--s-4) var(--s-8);
+}
+
+.remove-seat:hover {
+  color: var(--text-dark);
+}
+
+.limit-msg {
+  margin: 0;
+  font-size: var(--t-14);
+  color: var(--light);
+  min-height: 20px;
+}
+
+.inspector-foot {
+  margin-top: auto;
+  padding-top: var(--s-16);
+  border-top: 1px solid var(--line-dark);
+}
+
+.inspector-foot .btn {
+  width: 100%;
+}
+
+@media (max-width: 900px) {
+  .studio-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: 62vh 38vh;
+  }
+
+  .inspector {
+    border-left: 0;
+    border-top: 1px solid var(--line-dark);
+  }
+
+  .studio-legend {
+    display: none;
+  }
+}

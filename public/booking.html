@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NAZARA — Choose seats</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/studio.css" />
+</head>
+<body class="lights-down">
+  <main class="studio-shell">
+    <section class="studio-stage" aria-label="Interactive venue seat map">
+      <div class="studio-topbar">
+        <div class="studio-brand">
+          <a href="/des.html">NAZARA</a>
+          <span id="venueTitle" class="t-14 muted">Loading venue…</span>
+        </div>
+
+        <div class="studio-legend" aria-label="Seat key">
+          <span class="legend-item"><span class="legend-dot free"></span>Free</span>
+          <span class="legend-item"><span class="legend-dot selected"></span>Selected (✓)</span>
+          <span class="legend-item"><span class="legend-dot taken"></span>Taken (✕)</span>
+        </div>
+      </div>
+
+      <canvas id="seatCanvas" aria-label="Concert hall seating chart"></canvas>
+
+      <div class="studio-controls" aria-label="Map zoom controls">
+        <button id="zoomIn" class="ctrl-btn" type="button" aria-label="Zoom in">+</button>
+        <button id="zoomOut" class="ctrl-btn" type="button" aria-label="Zoom out">−</button>
+        <button id="zoomReset" class="ctrl-btn" type="button" aria-label="Reset view">↺</button>
+      </div>
+    </section>
+
+    <aside class="inspector" aria-label="Seat details and selection">
+      <div class="inspector-head">
+        <div>
+          <div id="hoverSeatCode" class="mono inspector-seat">—</div>
+          <div id="hoverSeatTier" class="t-14 muted">Hover a seat to inspect</div>
+        </div>
+        <div id="hoverSeatPrice" class="mono inspector-price"></div>
+      </div>
+
+      <div class="pov-placeholder">
+        Stage sightline &amp; POV preview arrives in Phase 3.
+      </div>
+
+      <div class="selected-section">
+        <h2 class="t-20">Your seats</h2>
+        <p id="limitMsg" class="limit-msg" role="status"></p>
+        <ul id="selectedList" class="selected-list">
+          <li class="t-14 muted">No seats selected yet.</li>
+        </ul>
+      </div>
+
+      <div class="inspector-foot">
+        <button id="payBtn" class="btn btn-primary" type="button" disabled>Choose seats</button>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module">
+    import { SeatCanvasEngine } from '/js/canvasEngine.js';
+
+    const canvas = document.getElementById('seatCanvas');
+    const venueTitle = document.getElementById('venueTitle');
+    const hoverSeatCode = document.getElementById('hoverSeatCode');
+    const hoverSeatTier = document.getElementById('hoverSeatTier');
+    const hoverSeatPrice = document.getElementById('hoverSeatPrice');
+    const selectedList = document.getElementById('selectedList');
+    const limitMsg = document.getElementById('limitMsg');
+    const payBtn = document.getElementById('payBtn');
+
+    async function loadVenue() {
+      const params = new URLSearchParams(window.location.search);
+      const slug = params.get('venue');
+
+      if (slug) {
+        const res = await fetch(`/api/venues/${encodeURIComponent(slug)}`);
+        if (!res.ok) throw new Error('Venue not found in database.');
+        return res.json();
+      }
+
+      const res = await fetch('/api/venues');
+      if (!res.ok) throw new Error('Could not load venues from database.');
+      const venues = await res.json();
+      if (!venues.length) throw new Error('No venues in database. Run node server/seed.js.');
+      return venues[0];
+    }
+
+    async function init() {
+      try {
+        const venue = await loadVenue();
+        venueTitle.textContent = `${venue.name} · ${venue.city}`;
+
+        const engine = new SeatCanvasEngine(canvas, venue, {
+          onHover(seat) {
+            if (!seat) {
+              hoverSeatCode.textContent = '—';
+              hoverSeatTier.textContent = 'Hover a seat to inspect';
+              hoverSeatPrice.textContent = '';
+              return;
+            }
+            hoverSeatCode.textContent = seat.id;
+            hoverSeatTier.textContent = seat.taken ? `${seat.tier} · Taken` : seat.tier;
+            hoverSeatPrice.textContent = `₹${seat.price.toLocaleString('en-IN')}`;
+          },
+          onSelectionChange(seats) {
+            if (seats.length === 0) {
+              selectedList.innerHTML = '<li class="t-14 muted">No seats selected yet.</li>';
+              payBtn.disabled = true;
+              payBtn.textContent = 'Choose seats';
+              return;
+            }
+
+            selectedList.innerHTML = seats
+              .map(
+                (s) => `
+                <li class="selected-item">
+                  <span class="mono">${s.id}</span>
+                  <span class="mono">₹${s.price.toLocaleString('en-IN')}</span>
+                  <button class="remove-seat" type="button" data-id="${s.id}" aria-label="Remove ${s.id}">✕</button>
+                </li>`
+              )
+              .join('');
+
+            const total = seats.reduce((sum, s) => sum + s.price, 0);
+            payBtn.disabled = false;
+            payBtn.textContent = `Pay ₹${total.toLocaleString('en-IN')}`;
+          },
+          onLimit(msg) {
+            limitMsg.textContent = msg;
+          }
+        });
+
+        selectedList.addEventListener('click', (e) => {
+          const btn = e.target.closest('.remove-seat');
+          if (btn) engine.removeSeatById(btn.dataset.id);
+        });
+
+        document.getElementById('zoomIn').addEventListener('click', () => engine.zoomBy(1.2));
+        document.getElementById('zoomOut').addEventListener('click', () => engine.zoomBy(0.83));
+        document.getElementById('zoomReset').addEventListener('click', () => engine.resetView());
+      } catch (err) {
+        venueTitle.textContent = err.message;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
