@@ -40,6 +40,7 @@ const venueSchema = new mongoose.Schema(
     name: { type: String, required: true },
     city: { type: String, required: true },
     type: { type: String, enum: ['concert', 'theatre', 'movie'], required: true },
+    trailerYoutubeId: { type: String, default: '' },
     widthMetres: { type: Number, required: true },
     heightMetres: { type: Number, required: true },
     pixelsPerMetre: { type: Number, default: 30 },

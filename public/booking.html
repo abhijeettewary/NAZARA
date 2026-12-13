@@ -6,6 +6,14 @@
   <title>NAZARA — Choose seats</title>
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/studio.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body class="lights-down">
   <main class="studio-shell">
@@ -13,7 +21,13 @@
       <div class="studio-topbar">
         <div class="studio-brand">
           <a href="/des.html">NAZARA</a>
-          <span id="venueTitle" class="t-14 muted">Loading venue…</span>
+          <select id="venueSelect" class="input" style="min-height: 32px; padding: 0 10px; font-size: 14px; width: auto;" aria-label="Select venue"></select>
+        </div>
+
+        <div class="mode-switch" role="tablist" aria-label="Studio view mode">
+          <button class="mode-btn" type="button" data-mode="standard">Standard</button>
+          <button class="mode-btn is-active" type="button" data-mode="sightlines">Sightlines</button>
+          <button class="mode-btn" type="button" data-mode="sound" disabled title="Coming next">Sound</button>
         </div>
 
         <div class="studio-legend" aria-label="Seat key">
@@ -23,7 +37,7 @@
         </div>
       </div>
 
-      <canvas id="seatCanvas" aria-label="Concert hall seating chart"></canvas>
+      <canvas id="seatCanvas" aria-label="Venue seating chart"></canvas>
 
       <div class="studio-controls" aria-label="Map zoom controls">
         <button id="zoomIn" class="ctrl-btn" type="button" aria-label="Zoom in">+</button>
@@ -36,13 +50,32 @@
       <div class="inspector-head">
         <div>
           <div id="hoverSeatCode" class="mono inspector-seat">—</div>
-          <div id="hoverSeatTier" class="t-14 muted">Hover a seat to inspect</div>
+          <div id="hoverSeatTier" class="t-14 muted">Hover a seat · Double-click for 3D view</div>
         </div>
         <div id="hoverSeatPrice" class="mono inspector-price"></div>
       </div>
 
-      <div class="pov-placeholder">
-        Stage sightline &amp; POV preview arrives in Phase 3.
+      <div class="pov-box">
+        <canvas id="povCanvas" width="320" height="112" aria-label="Estimated view from seat"></canvas>
+        <div id="povCaption" class="pov-caption">Your view (estimate)</div>
+      </div>
+
+      <div class="gauges">
+        <div class="gauge-row">
+          <div class="gauge-meta">
+            <span>Stage / Screen in frame (estimate)</span>
+            <span id="visValue" class="mono">—</span>
+          </div>
+          <div class="gauge-track"><div id="visBar" class="gauge-fill"></div></div>
+        </div>
+
+        <div class="gauge-row">
+          <div class="gauge-meta">
+            <span>Viewing angle (estimate)</span>
+            <span id="neckValue" class="mono">—</span>
+          </div>
+          <div class="gauge-track"><div id="neckBar" class="gauge-fill"></div></div>
+        </div>
       </div>
 
       <div class="selected-section">
@@ -59,91 +92,245 @@
     </aside>
   </main>
 
+  <dialog id="seat3dModal" class="preview-3d-dialog" aria-label="3D seat view">
+    <div class="preview-3d-shell">
+      <header class="preview-3d-head">
+        <div>
+          <strong id="modal3dTitle" class="mono t-20">Seat —</strong>
+          <span id="modal3dMeta" class="t-14 muted" style="margin-left: var(--s-12);"></span>
+        </div>
+        <button id="close3dBtn" class="btn btn-secondary" type="button">Close</button>
+      </header>
+
+      <div style="position: relative; width: 100%; height: 100%;">
+        <div id="seat3dViewport" class="preview-3d-viewport"></div>
+        <div class="preview-3d-hint">Drag to look around · Estimated 3D theatre view</div>
+      </div>
+
+      <footer class="preview-3d-foot">
+        <div id="modal3dStats" class="mono t-14 muted"></div>
+        <div class="preview-3d-actions">
+          <button id="reset3dLookBtn" class="btn btn-secondary" type="button">Recenter view</button>
+          <button id="toggle3dSeatBtn" class="btn btn-primary" type="button">Add seat</button>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
   <script type="module">
     import { SeatCanvasEngine } from '/js/canvasEngine.js';
+    import { Seat3DPreview } from '/js/seat3dPreview.js';
 
     const canvas = document.getElementById('seatCanvas');
-    const venueTitle = document.getElementById('venueTitle');
+    const povCanvas = document.getElementById('povCanvas');
+    const povCtx = povCanvas.getContext('2d');
+    const povCaption = document.getElementById('povCaption');
+    const venueSelect = document.getElementById('venueSelect');
     const hoverSeatCode = document.getElementById('hoverSeatCode');
     const hoverSeatTier = document.getElementById('hoverSeatTier');
     const hoverSeatPrice = document.getElementById('hoverSeatPrice');
+    const visValue = document.getElementById('visValue');
+    const visBar = document.getElementById('visBar');
+    const neckValue = document.getElementById('neckValue');
+    const neckBar = document.getElementById('neckBar');
     const selectedList = document.getElementById('selectedList');
     const limitMsg = document.getElementById('limitMsg');
     const payBtn = document.getElementById('payBtn');
 
-    async function loadVenue() {
-      const params = new URLSearchParams(window.location.search);
-      const slug = params.get('venue');
+    const seat3dModal = document.getElementById('seat3dModal');
+    const seat3dViewport = document.getElementById('seat3dViewport');
+    const modal3dTitle = document.getElementById('modal3dTitle');
+    const modal3dMeta = document.getElementById('modal3dMeta');
+    const modal3dStats = document.getElementById('modal3dStats');
+    const close3dBtn = document.getElementById('close3dBtn');
+    const reset3dLookBtn = document.getElementById('reset3dLookBtn');
+    const toggle3dSeatBtn = document.getElementById('toggle3dSeatBtn');
 
-      if (slug) {
-        const res = await fetch(`/api/venues/${encodeURIComponent(slug)}`);
-        if (!res.ok) throw new Error('Venue not found in database.');
-        return res.json();
+    function drawPov(seat) {
+      const w = povCanvas.width;
+      const h = povCanvas.height;
+      povCtx.clearRect(0, 0, w, h);
+
+      povCtx.fillStyle = '#0B0D12';
+      povCtx.fillRect(0, 0, w, h);
+
+      const stageW = w * 0.72;
+      const stageH = h * 0.46;
+      const stageX = (w - stageW) / 2;
+      const stageY = (h - stageH) / 2 - 4;
+
+      if (!seat) {
+        povCtx.strokeStyle = 'rgba(232, 233, 242, 0.2)';
+        povCtx.strokeRect(stageX, stageY, stageW, stageH);
+        povCaption.textContent = 'Hover a seat · Double-click for 3D view';
+        return;
       }
 
-      const res = await fetch('/api/venues');
-      if (!res.ok) throw new Error('Could not load venues from database.');
-      const venues = await res.json();
-      if (!venues.length) throw new Error('No venues in database. Run node server/seed.js.');
-      return venues[0];
+      povCtx.fillStyle = '#FFB627';
+      povCtx.beginPath();
+      povCtx.roundRect(stageX, stageY, stageW, stageH, 4);
+      povCtx.fill();
+
+      const rays = seat.sightline.rays;
+      const sliceW = stageW / rays.length;
+      povCtx.fillStyle = '#1E2334';
+      rays.forEach((r, idx) => {
+        if (r.blocked) {
+          const rx = stageX + idx * sliceW;
+          povCtx.fillRect(rx - 1, 6, sliceW + 2, h - 12);
+        }
+      });
+
+      povCaption.textContent = `Your view from ${seat.id} (estimate)`;
+    }
+
+    function updateGauges(seat) {
+      if (!seat) {
+        visValue.textContent = '—';
+        visBar.style.width = '0%';
+        visBar.className = 'gauge-fill';
+        neckValue.textContent = '—';
+        neckBar.style.width = '0%';
+        neckBar.className = 'gauge-fill';
+        return;
+      }
+
+      const { visibilityPct, visibilityLabel, neckAngleDeg, neckLabel } = seat.sightline;
+      visValue.textContent = `${visibilityPct}% ${visibilityLabel}`;
+      visBar.style.width = `${visibilityPct}%`;
+      visBar.className = visibilityPct === 100 ? 'gauge-fill' : 'gauge-fill is-neutral';
+
+      const neckPct = Math.min(100, Math.round((neckAngleDeg / 50) * 100));
+      neckValue.textContent = `${neckAngleDeg}° ${neckLabel}`;
+      neckBar.style.width = `${neckPct}%`;
+      neckBar.className = neckAngleDeg > 35 ? 'gauge-fill is-neutral' : 'gauge-fill';
     }
 
     async function init() {
-      try {
-        const venue = await loadVenue();
-        venueTitle.textContent = `${venue.name} · ${venue.city}`;
+      drawPov(null);
+      const res = await fetch('/api/venues');
+      const venues = await res.json();
+      if (!venues.length) return;
 
-        const engine = new SeatCanvasEngine(canvas, venue, {
-          onHover(seat) {
-            if (!seat) {
-              hoverSeatCode.textContent = '—';
-              hoverSeatTier.textContent = 'Hover a seat to inspect';
-              hoverSeatPrice.textContent = '';
-              return;
-            }
-            hoverSeatCode.textContent = seat.id;
-            hoverSeatTier.textContent = seat.taken ? `${seat.tier} · Taken` : seat.tier;
-            hoverSeatPrice.textContent = `₹${seat.price.toLocaleString('en-IN')}`;
-          },
-          onSelectionChange(seats) {
-            if (seats.length === 0) {
-              selectedList.innerHTML = '<li class="t-14 muted">No seats selected yet.</li>';
-              payBtn.disabled = true;
-              payBtn.textContent = 'Choose seats';
-              return;
-            }
+      const params = new URLSearchParams(window.location.search);
+      const requestedSlug = params.get('venue');
+      const venue =
+        venues.find((v) => v.slug === requestedSlug) ||
+        venues.find((v) => v.type === 'movie') ||
+        venues[0];
 
-            selectedList.innerHTML = seats
-              .map(
-                (s) => `
-                <li class="selected-item">
-                  <span class="mono">${s.id}</span>
-                  <span class="mono">₹${s.price.toLocaleString('en-IN')}</span>
-                  <button class="remove-seat" type="button" data-id="${s.id}" aria-label="Remove ${s.id}">✕</button>
-                </li>`
-              )
-              .join('');
+      venueSelect.innerHTML = venues
+        .map(
+          (v) =>
+            `<option value="${v.slug}" ${v.slug === venue.slug ? 'selected' : ''}>${v.name} (${v.type})</option>`
+        )
+        .join('');
 
-            const total = seats.reduce((sum, s) => sum + s.price, 0);
-            payBtn.disabled = false;
-            payBtn.textContent = `Pay ₹${total.toLocaleString('en-IN')}`;
-          },
-          onLimit(msg) {
-            limitMsg.textContent = msg;
+      venueSelect.addEventListener('change', () => {
+        window.location.search = `?venue=${encodeURIComponent(venueSelect.value)}`;
+      });
+
+      const preview3d = new Seat3DPreview(seat3dViewport);
+      let active3dSeat = null;
+
+      const engine = new SeatCanvasEngine(canvas, venue, {
+        onHover(seat) {
+          if (!seat) {
+            hoverSeatCode.textContent = '—';
+            hoverSeatTier.textContent = 'Hover a seat · Double-click for 3D view';
+            hoverSeatPrice.textContent = '';
+            drawPov(null);
+            updateGauges(null);
+            return;
           }
-        });
+          hoverSeatCode.textContent = seat.id;
+          hoverSeatTier.textContent = seat.taken ? `${seat.tier} · Taken` : seat.tier;
+          hoverSeatPrice.textContent = `₹${seat.price.toLocaleString('en-IN')}`;
+          drawPov(seat);
+          updateGauges(seat);
+        },
+        onSeatDoubleClick(seat) {
+          active3dSeat = seat;
+          modal3dTitle.textContent = `Seat ${seat.id}`;
+          modal3dMeta.textContent = `${seat.tier} · ₹${seat.price.toLocaleString('en-IN')}`;
+          modal3dStats.textContent = `${seat.sightline.visibilityPct}% in frame · ${seat.sightline.neckAngleDeg}° viewing angle (estimate)`;
+          sync3dButton();
+          seat3dModal.showModal();
+          requestAnimationFrame(() => preview3d.open(seat, venue, engine.seats));
+        },
+        onSelectionChange(seats) {
+          if (seats.length === 0) {
+            selectedList.innerHTML = '<li class="t-14 muted">No seats selected yet.</li>';
+            payBtn.disabled = true;
+            payBtn.textContent = 'Choose seats';
+            return;
+          }
 
-        selectedList.addEventListener('click', (e) => {
-          const btn = e.target.closest('.remove-seat');
-          if (btn) engine.removeSeatById(btn.dataset.id);
-        });
+          selectedList.innerHTML = seats
+            .map(
+              (s) => `
+              <li class="selected-item">
+                <span class="mono">${s.id}</span>
+                <span class="mono">₹${s.price.toLocaleString('en-IN')}</span>
+                <button class="remove-seat" type="button" data-id="${s.id}" aria-label="Remove ${s.id}">✕</button>
+              </li>`
+            )
+            .join('');
 
-        document.getElementById('zoomIn').addEventListener('click', () => engine.zoomBy(1.2));
-        document.getElementById('zoomOut').addEventListener('click', () => engine.zoomBy(0.83));
-        document.getElementById('zoomReset').addEventListener('click', () => engine.resetView());
-      } catch (err) {
-        venueTitle.textContent = err.message;
+          const total = seats.reduce((sum, s) => sum + s.price, 0);
+          payBtn.disabled = false;
+          payBtn.textContent = `Pay ₹${total.toLocaleString('en-IN')}`;
+        },
+        onLimit(msg) {
+          limitMsg.textContent = msg;
+        }
+      });
+
+      function sync3dButton() {
+        if (!active3dSeat) return;
+        if (active3dSeat.taken) {
+          toggle3dSeatBtn.disabled = true;
+          toggle3dSeatBtn.textContent = 'Seat taken';
+          return;
+        }
+        toggle3dSeatBtn.disabled = false;
+        const isSelected = engine.selectedIds.has(active3dSeat.id);
+        toggle3dSeatBtn.textContent = isSelected
+          ? `Remove ${active3dSeat.id}`
+          : `Add ${active3dSeat.id} · ₹${active3dSeat.price.toLocaleString('en-IN')}`;
       }
+
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.mode-btn').forEach((b) => b.classList.remove('is-active'));
+          btn.classList.add('is-active');
+          engine.setMode(btn.dataset.mode);
+        });
+      });
+
+      selectedList.addEventListener('click', (e) => {
+        const btn = e.target.closest('.remove-seat');
+        if (btn) engine.removeSeatById(btn.dataset.id);
+      });
+
+      document.getElementById('zoomIn').addEventListener('click', () => engine.zoomBy(1.2));
+      document.getElementById('zoomOut').addEventListener('click', () => engine.zoomBy(0.83));
+      document.getElementById('zoomReset').addEventListener('click', () => engine.resetView());
+
+      reset3dLookBtn.addEventListener('click', () => preview3d.resetLook());
+
+      toggle3dSeatBtn.addEventListener('click', () => {
+        if (!active3dSeat) return;
+        engine.toggleSeat(active3dSeat);
+        sync3dButton();
+      });
+
+      close3dBtn.addEventListener('click', () => {
+        preview3d.dispose();
+        seat3dModal.close();
+      });
+
+      seat3dModal.addEventListener('close', () => preview3d.dispose());
     }
 
     init();

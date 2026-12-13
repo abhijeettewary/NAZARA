@@ -68,27 +68,20 @@ export function evaluateSeatSightline(seat, venue, rayCount = 25) {
   }
 
   const visibilityPct = Math.round((clearCount / rayCount) * 100);
-  let visibilityLabel = 'Restricted';
-  if (clearCount === rayCount) {
-    visibilityLabel = 'Clear';
-  } else if (visibilityPct >= 70) {
-    visibilityLabel = 'Partial';
-  }
+  const visibilityLabel = clearCount === rayCount ? 'Full view' : 'in frame';
 
-  // Horizontal distance to stage front (in metres)
   const stageCenterX = (stage.x1 + stage.x2) / 2;
   const horizDist = Math.max(0.5, Math.hypot(seat.x - stageCenterX, seat.y - stage.y));
   const focusHeight = stage.focusHeight ?? 3.2;
   const neckRad = Math.atan((focusHeight - EYE_HEIGHT_M) / horizDist);
   const neckAngleDeg = Math.round((neckRad * 180) / Math.PI);
-  const neckLabel = neckAngleDeg > 35 ? 'Steep angle' : 'Comfortable';
+  const neckLabel = neckAngleDeg > 35 ? 'Front-row angle' : 'Comfortable';
 
   return {
     visibilityPct,
     visibilityLabel,
     clearRays: clearCount,
     totalRays: rayCount,
-    isRestricted: visibilityPct < 70,
     neckAngleDeg,
     neckLabel,
     rays

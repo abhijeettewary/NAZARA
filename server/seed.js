@@ -1,15 +1,70 @@
 import dns from 'dns';
 dns.setServers(['8.8.8.8', '1.1.1.1']);
+
 import 'dotenv/config';
 import mongoose from 'mongoose';
 import { Venue } from './models/Venue.js';
 
 const initialVenues = [
   {
+    slug: 'regal-screen-2',
+    name: 'Regal Screen 2 (Dolby)',
+    city: 'Kolkata',
+    type: 'movie',
+    trailerYoutubeId: 'BPZkZpGMpXA',
+    widthMetres: 24,
+    heightMetres: 20,
+    pixelsPerMetre: 34,
+    stage: {
+      x1: 4.5,
+      x2: 19.5,
+      y: 2.0,
+      depth: 0.6,
+      floorHeight: 1.4,
+      focusHeight: 4.2
+    },
+    pillars: [],
+    speakers: [
+      { x: 4.2, y: 2.4, angle: 75, spread: 70 },
+      { x: 19.8, y: 2.4, angle: 105, spread: 70 }
+    ],
+    tiers: [
+      {
+        name: 'Classic',
+        price: 280,
+        rows: ['A', 'B', 'C'],
+        startY: 5.4,
+        rowSpacing: 1.25,
+        seatsPerRow: 14,
+        seatSpacing: 0.95
+      },
+      {
+        name: 'Prime',
+        price: 380,
+        rows: ['D', 'E', 'F', 'G'],
+        startY: 9.6,
+        rowSpacing: 1.25,
+        seatsPerRow: 14,
+        seatSpacing: 0.95
+      },
+      {
+        name: 'Recliner',
+        price: 580,
+        rows: ['H', 'I'],
+        startY: 15.2,
+        rowSpacing: 1.5,
+        seatsPerRow: 10,
+        seatSpacing: 1.2
+      }
+    ],
+    takenSeats: ['D-7', 'D-8', 'E-6', 'E-7', 'F-8', 'H-5', 'H-6']
+  },
+  {
     slug: 'harbour-arena',
     name: 'Harbour Arena',
     city: 'Kolkata',
     type: 'concert',
+    trailerYoutubeId: '',
     widthMetres: 32,
     heightMetres: 22,
     pixelsPerMetre: 30,
@@ -66,9 +121,12 @@ async function seed() {
   try {
     await mongoose.connect(process.env.MONGODB_URI);
     for (const v of initialVenues) {
-      await Venue.findOneAndUpdate({ slug: v.slug }, v, { upsert: true, new: true });
+      await Venue.findOneAndUpdate({ slug: v.slug }, v, {
+        upsert: true,
+        returnDocument: 'after'
+      });
     }
-    console.log('MongoDB seeded with NAZARA venues.');
+    console.log('MongoDB seeded with NAZARA movie theatre & concert arena.');
   } catch (err) {
     console.error('Seed failed:', err.message);
     process.exitCode = 1;

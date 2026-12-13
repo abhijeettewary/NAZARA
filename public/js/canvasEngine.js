@@ -1,3 +1,5 @@
+import { evaluateSeatSightline } from './raycaster.js';
+
 export class SeatCanvasEngine {
   constructor(canvas, venue, callbacks = {}) {
     this.canvas = canvas;
@@ -5,6 +7,7 @@ export class SeatCanvasEngine {
     this.venue = venue;
     this.callbacks = callbacks;
 
+    this.mode = 'sightlines';
     this.maxSeats = 8;
     this.minZoom = 0.7;
     this.maxZoom = 3.0;
@@ -54,7 +57,7 @@ export class SeatCanvasEngine {
           );
           if (hitsPillar) continue;
 
-          seats.push({
+          const seat = {
             id,
             row: rowLabel,
             number: num,
@@ -63,11 +66,19 @@ export class SeatCanvasEngine {
             x,
             y,
             taken: taken.has(id)
-          });
+          };
+
+          seat.sightline = evaluateSeatSightline(seat, venue, 25);
+          seats.push(seat);
         }
       });
     }
     return seats;
+  }
+
+  setMode(mode) {
+    this.mode = mode;
+    this.requestDraw();
   }
 
   resize() {
@@ -224,6 +235,14 @@ export class SeatCanvasEngine {
       const factor = e.deltaY < 0 ? 1.12 : 0.89;
       this.zoomBy(factor, e.clientX - rect.left, e.clientY - rect.top);
     }, { passive: false });
+
+    this.canvas.addEventListener('dblclick', (e) => {
+      const pos = this.screenToMetres(e.clientX, e.clientY);
+      const seat = this.findSeatAt(pos.x, pos.y);
+      if (seat) {
+        this.callbacks.onSeatDoubleClick?.(seat);
+      }
+    });
   }
 
   requestDraw() {
@@ -247,11 +266,49 @@ export class SeatCanvasEngine {
     ctx.translate(this.offsetX, this.offsetY);
     ctx.scale(this.scale, this.scale);
 
+    if (this.mode === 'sightlines' && this.hoveredSeat) {
+      this.drawSightlineBeam(ctx, this.hoveredSeat, ppm);
+    }
+
     this.drawStage(ctx, ppm);
     this.drawPillars(ctx, ppm);
     this.drawSeats(ctx, ppm);
 
     ctx.restore();
+  }
+
+  drawSightlineBeam(ctx, seat, ppm) {
+    const { rays } = seat.sightline;
+    const sx = seat.x * ppm;
+    const sy = seat.y * ppm;
+    const stageY = this.venue.stage.y * ppm;
+
+    const grad = ctx.createLinearGradient(sx, sy, sx, stageY);
+    grad.addColorStop(0, 'rgba(255, 182, 39, 0.22)');
+    grad.addColorStop(1, 'rgba(255, 182, 39, 0.04)');
+
+    ctx.fillStyle = grad;
+    for (let i = 0; i < rays.length - 1; i++) {
+      const r1 = rays[i];
+      const r2 = rays[i + 1];
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(r1.end.x * ppm, r1.end.y * ppm);
+      ctx.lineTo(r2.end.x * ppm, r2.end.y * ppm);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.strokeStyle = 'rgba(255, 182, 39, 0.45)';
+    ctx.lineWidth = 1.5;
+    for (const r of rays) {
+      if (!r.blocked) {
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(r.end.x * ppm, r.end.y * ppm);
+        ctx.stroke();
+      }
+    }
   }
 
   drawStage(ctx, ppm) {
