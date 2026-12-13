@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NAZARA — Design system check</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    .ds-header {
+      padding: var(--s-40) 0 var(--s-24);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--s-16);
+      border-bottom: 1px solid var(--line-lit);
+    }
+
+    body.lights-down .ds-header {
+      border-bottom-color: var(--line-dark);
+    }
+
+    .ds-section {
+      padding: var(--s-40) 0;
+    }
+
+    .ds-section > h2 {
+      margin-bottom: var(--s-24);
+    }
+
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: var(--s-16);
+    }
+
+    .swatch {
+      border: 1px solid var(--line-lit);
+      border-radius: var(--r-btn);
+      overflow: hidden;
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    body.lights-down .swatch {
+      border-color: var(--line-dark);
+      background: var(--booth);
+      color: var(--text-dark);
+    }
+
+    .swatch-chip {
+      height: 72px;
+      width: 100%;
+    }
+
+    .swatch-meta {
+      padding: var(--s-12);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-4);
+    }
+
+    .type-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-16);
+    }
+
+    .type-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--s-16);
+      padding-bottom: var(--s-12);
+      border-bottom: 1px solid var(--line-lit);
+    }
+
+    body.lights-down .type-row {
+      border-bottom-color: var(--line-dark);
+    }
+
+    .type-tag {
+      width: 80px;
+      flex-shrink: 0;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s-12);
+      align-items: center;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: var(--s-24);
+      max-width: 720px;
+    }
+
+    .stub-demo {
+      max-width: 680px;
+      margin-bottom: var(--s-24);
+    }
+
+    .seat-code {
+      color: var(--light);
+      font-size: var(--t-25);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="ds-header">
+      <div>
+        <h1 class="t-39">NAZARA design system</h1>
+        <p class="muted t-16" style="margin: var(--s-8) 0 0;">Phase 1 verification — colours, type scale, controls, and ticket stub.</p>
+      </div>
+      <button id="lightsToggle" class="btn btn-secondary" type="button">Dim house lights</button>
+    </header>
+
+    <section class="ds-section">
+      <h2 class="t-25">Palette</h2>
+      <div class="swatch-grid">
+        <div class="swatch">
+          <div class="swatch-chip" style="background: var(--paper);"></div>
+          <div class="swatch-meta"><strong>Programme</strong><span class="mono t-14 muted">#EEF0F4</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-chip" style="background: var(--ink);"></div>
+          <div class="swatch-meta"><strong>Ink</strong><span class="mono t-14 muted">#17183B</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-chip" style="background: var(--curtain);"></div>
+          <div class="swatch-meta"><strong>Curtain</strong><span class="mono t-14 muted">#9E1B42</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-chip" style="background: var(--light);"></div>
+          <div class="swatch-meta"><strong>Stage light</strong><span class="mono t-14 muted">#FFB627</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-chip" style="background: var(--black);"></div>
+          <div class="swatch-meta"><strong>Blackout</strong><span class="mono t-14 muted">#0B0D12</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-chip" style="background: var(--booth);"></div>
+          <div class="swatch-meta"><strong>Booth</strong><span class="mono t-14 muted">#131722</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-chip" style="background: var(--clear);"></div>
+          <div class="swatch-meta"><strong>Clear</strong><span class="mono t-14 muted">#2FA871</span></div>
+        </div>
+      </div>
+    </section>
+
+    <hr class="rule" />
+
+    <section class="ds-section">
+      <h2 class="t-25">Type scale</h2>
+      <div class="type-stack">
+        <div class="type-row">
+          <span class="type-tag mono t-14 muted">61px</span>
+          <span class="display t-61">Monsoon Static, live</span>
+        </div>
+        <div class="type-row">
+          <span class="type-tag mono t-14 muted">39px</span>
+          <span class="display t-39">Find your seat</span>
+        </div>
+        <div class="type-row">
+          <span class="type-tag mono t-14 muted">31px</span>
+          <span class="display t-31">Movies in Kolkata</span>
+        </div>
+        <div class="type-row">
+          <span class="type-tag mono t-14 muted">25px</span>
+          <span class="display t-25">Harbour Arena</span>
+        </div>
+        <div class="type-row">
+          <span class="type-tag mono t-14 muted">20px</span>
+          <span class="t-20">See row F before you pay for row F.</span>
+        </div>
+        <div class="type-row">
+          <span class="type-tag mono t-14 muted">16px</span>
+          <span class="t-16">Body copy in Figtree 400. Sentence case everywhere.</span>
+        </div>
+        <div class="type-row">
+          <span class="type-tag mono t-14 muted">14px</span>
+          <span class="mono t-14">F-14 · ₹1,500 · 100% stage visible (estimate)</span>
+        </div>
+      </div>
+    </section>
+
+    <hr class="rule" />
+
+    <section class="ds-section">
+      <h2 class="t-25">Buttons and inputs</h2>
+      <div class="controls-row" style="margin-bottom: var(--s-24);">
+        <button class="btn btn-primary" type="button">Choose seats</button>
+        <button class="btn btn-primary" type="button">Add F-14</button>
+        <button class="btn btn-primary" type="button">Pay ₹3,000</button>
+        <button class="btn btn-secondary" type="button">Continue as guest</button>
+        <button class="btn btn-primary" type="button" disabled>Seat taken</button>
+      </div>
+
+      <div class="form-grid" style="margin-bottom: var(--s-24);">
+        <div class="field">
+          <label class="field-label" for="demoEmail">Email</label>
+          <input class="input" id="demoEmail" type="email" placeholder="you@example.com" />
+        </div>
+        <div class="field">
+          <label class="field-label" for="demoError">Seat selection error example</label>
+          <input class="input is-error" id="demoError" type="text" value="F-14" aria-invalid="true" />
+          <p class="field-error">That seat was just taken. Pick another in row F.</p>
+        </div>
+      </div>
+
+      <div class="demo-banner" style="max-width: 480px;">
+        Demo only. No money is taken.
+      </div>
+    </section>
+
+    <hr class="rule" />
+
+    <section class="ds-section">
+      <h2 class="t-25">Ticket stub (notched)</h2>
+
+      <article class="stub stub-demo">
+        <div class="stub-main">
+          <h3 class="t-31" style="margin-bottom: var(--s-8);">Paper Moon</h3>
+          <p class="t-14" style="margin: 0 0 var(--s-16); color: var(--text-dark-muted);">Regal Screen 2 · Sun 13 Dec, 18:00</p>
+          <div class="mono seat-code" style="margin-bottom: var(--s-16);">F-14 &nbsp; F-15</div>
+          <p class="t-14" style="margin: 0;">Full view (estimate) · Gold sound zone (estimate)</p>
+        </div>
+        <div class="stub-side">
+          <span class="mono t-14" style="color: var(--text-dark-muted);">Booking code</span>
+          <span class="mono t-20">NZ-4821</span>
+          <span class="mono t-14" style="color: var(--clear);">Confirmed</span>
+        </div>
+      </article>
+
+      <article class="stub stub-light stub-demo">
+        <div class="stub-main">
+          <span class="mono t-14 muted">Sat 19 Dec</span>
+          <h3 class="t-25" style="margin: var(--s-4) 0;">Monsoon Static, live</h3>
+          <p class="t-14 muted" style="margin: 0;">Harbour Arena · Kolkata</p>
+        </div>
+        <div class="stub-side">
+          <span class="mono t-14 muted">From ₹800</span>
+          <button class="btn btn-primary" type="button">Choose seats</button>
+        </div>
+      </article>
+    </section>
+  </div>
+
+  <script type="module">
+    const toggle = document.getElementById('lightsToggle');
+    toggle.addEventListener('click', () => {
+      const isDark = document.body.classList.toggle('lights-down');
+      toggle.textContent = isDark ? 'Bring house lights up' : 'Dim house lights';
+    });
+  </script>
+</body>
+</html>
