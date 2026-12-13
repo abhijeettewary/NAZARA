@@ -67,7 +67,7 @@ export class Seat3DPreview {
     this.buildLights(venue, isMovie);
     this.buildTheatreArchitecture(venue, allSeats, isMovie);
     if (isMovie) {
-      this.buildCinemaScreen(venue);
+      this.buildCinemaScreen(venue, seat);
     } else {
       this.buildConcertStage(venue);
     }
@@ -183,7 +183,7 @@ export class Seat3DPreview {
     }
   }
 
-  buildCinemaScreen(venue) {
+  buildCinemaScreen(venue, seat) {
     const st = venue.stage;
     const screenW = st.x2 - st.x1;
     const screenH = screenW * (9 / 16) * 0.72;
@@ -217,6 +217,7 @@ export class Seat3DPreview {
     this.scene.add(holeMesh);
 
     const videoId = venue.trailerYoutubeId || 'BPZkZpGMpXA';
+    const seatVolume = seat.acoustics?.score ?? 80;
     const iframeW = 960;
     const iframeH = Math.round(iframeW * (screenH / screenW));
 
@@ -230,7 +231,17 @@ export class Seat3DPreview {
     iframe.style.height = '100%';
     iframe.style.border = '0';
     iframe.allow = 'autoplay; encrypted-media';
-    iframe.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=0&rel=0&modestbranding=1&playsinline=1&loop=1&playlist=${videoId}`;
+    iframe.src = `https://www.youtube.com/embed/${videoId}?enablejsapi=1&autoplay=1&mute=0&rel=0&modestbranding=1&playsinline=1&loop=1&playlist=${videoId}`;
+
+    iframe.addEventListener('load', () => {
+      setTimeout(() => {
+        iframe.contentWindow?.postMessage(
+          JSON.stringify({ event: 'command', func: 'setVolume', args: [seatVolume] }),
+          '*'
+        );
+      }, 600);
+    });
+
     wrapper.appendChild(iframe);
 
     const cssObj = new CSS3DObject(wrapper);

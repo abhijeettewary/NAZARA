@@ -27,7 +27,7 @@
         <div class="mode-switch" role="tablist" aria-label="Studio view mode">
           <button class="mode-btn" type="button" data-mode="standard">Standard</button>
           <button class="mode-btn is-active" type="button" data-mode="sightlines">Sightlines</button>
-          <button class="mode-btn" type="button" data-mode="sound" disabled title="Coming next">Sound</button>
+          <button class="mode-btn" type="button" data-mode="sound">Sound</button>
         </div>
 
         <div class="studio-legend" aria-label="Seat key">
@@ -43,6 +43,12 @@
         <button id="zoomIn" class="ctrl-btn" type="button" aria-label="Zoom in">+</button>
         <button id="zoomOut" class="ctrl-btn" type="button" aria-label="Zoom out">−</button>
         <button id="zoomReset" class="ctrl-btn" type="button" aria-label="Reset view">↺</button>
+      </div>
+
+      <div id="soundLegend" class="sound-legend" aria-label="Sound heatmap key">
+        <span>Weaker</span>
+        <span class="sound-gradient"></span>
+        <span>Clearer</span>
       </div>
     </section>
 
@@ -71,6 +77,14 @@
 
         <div class="gauge-row">
           <div class="gauge-meta">
+            <span>Sound estimate</span>
+            <span id="soundValue" class="mono">—</span>
+          </div>
+          <div class="gauge-track"><div id="soundBar" class="gauge-fill"></div></div>
+        </div>
+
+        <div class="gauge-row">
+          <div class="gauge-meta">
             <span>Viewing angle (estimate)</span>
             <span id="neckValue" class="mono">—</span>
           </div>
@@ -91,6 +105,8 @@
       </div>
     </aside>
   </main>
+
+  <div id="soundAudioHost" style="position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden;" aria-hidden="true"></div>
 
   <dialog id="seat3dModal" class="preview-3d-dialog" aria-label="3D seat view">
     <div class="preview-3d-shell">
@@ -126,11 +142,15 @@
     const povCtx = povCanvas.getContext('2d');
     const povCaption = document.getElementById('povCaption');
     const venueSelect = document.getElementById('venueSelect');
+    const soundLegend = document.getElementById('soundLegend');
+    const soundAudioHost = document.getElementById('soundAudioHost');
     const hoverSeatCode = document.getElementById('hoverSeatCode');
     const hoverSeatTier = document.getElementById('hoverSeatTier');
     const hoverSeatPrice = document.getElementById('hoverSeatPrice');
     const visValue = document.getElementById('visValue');
     const visBar = document.getElementById('visBar');
+    const soundValue = document.getElementById('soundValue');
+    const soundBar = document.getElementById('soundBar');
     const neckValue = document.getElementById('neckValue');
     const neckBar = document.getElementById('neckBar');
     const selectedList = document.getElementById('selectedList');
@@ -145,6 +165,38 @@
     const close3dBtn = document.getElementById('close3dBtn');
     const reset3dLookBtn = document.getElementById('reset3dLookBtn');
     const toggle3dSeatBtn = document.getElementById('toggle3dSeatBtn');
+
+    let soundIframe = null;
+    let currentMode = 'sightlines';
+
+    function startSoundAudio(videoId, initialVolume = 75) {
+      if (soundIframe) return;
+      const iframe = document.createElement('iframe');
+      iframe.width = '1';
+      iframe.height = '1';
+      iframe.allow = 'autoplay; encrypted-media';
+      iframe.src = `https://www.youtube.com/embed/${videoId}?enablejsapi=1&autoplay=1&mute=0&loop=1&playlist=${videoId}`;
+      iframe.addEventListener('load', () => {
+        setTimeout(() => setSoundVolume(initialVolume), 500);
+      });
+      soundAudioHost.innerHTML = '';
+      soundAudioHost.appendChild(iframe);
+      soundIframe = iframe;
+    }
+
+    function stopSoundAudio() {
+      soundAudioHost.innerHTML = '';
+      soundIframe = null;
+    }
+
+    function setSoundVolume(score) {
+      if (!soundIframe) return;
+      const vol = Math.max(5, Math.min(100, Math.round(score)));
+      soundIframe.contentWindow?.postMessage(
+        JSON.stringify({ event: 'command', func: 'setVolume', args: [vol] }),
+        '*'
+      );
+    }
 
     function drawPov(seat) {
       const w = povCanvas.width;
@@ -189,6 +241,9 @@
         visValue.textContent = '—';
         visBar.style.width = '0%';
         visBar.className = 'gauge-fill';
+        soundValue.textContent = '—';
+        soundBar.style.width = '0%';
+        soundBar.className = 'gauge-fill';
         neckValue.textContent = '—';
         neckBar.style.width = '0%';
         neckBar.className = 'gauge-fill';
@@ -199,6 +254,11 @@
       visValue.textContent = `${visibilityPct}% ${visibilityLabel}`;
       visBar.style.width = `${visibilityPct}%`;
       visBar.className = visibilityPct === 100 ? 'gauge-fill' : 'gauge-fill is-neutral';
+
+      const { score, label } = seat.acoustics;
+      soundValue.textContent = `${score} · ${label}`;
+      soundBar.style.width = `${score}%`;
+      soundBar.className = score >= 85 ? 'gauge-fill' : 'gauge-fill is-neutral';
 
       const neckPct = Math.min(100, Math.round((neckAngleDeg / 50) * 100));
       neckValue.textContent = `${neckAngleDeg}° ${neckLabel}`;
@@ -219,6 +279,8 @@
         venues.find((v) => v.type === 'movie') ||
         venues[0];
 
+      const videoId = venue.trailerYoutubeId || 'BPZkZpGMpXA';
+
       venueSelect.innerHTML = venues
         .map(
           (v) =>
@@ -227,6 +289,7 @@
         .join('');
 
       venueSelect.addEventListener('change', () => {
+        stopSoundAudio();
         window.location.search = `?venue=${encodeURIComponent(venueSelect.value)}`;
       });
 
@@ -248,12 +311,17 @@
           hoverSeatPrice.textContent = `₹${seat.price.toLocaleString('en-IN')}`;
           drawPov(seat);
           updateGauges(seat);
+
+          if (currentMode === 'sound') {
+            setSoundVolume(seat.acoustics.score);
+          }
         },
         onSeatDoubleClick(seat) {
+          stopSoundAudio();
           active3dSeat = seat;
           modal3dTitle.textContent = `Seat ${seat.id}`;
           modal3dMeta.textContent = `${seat.tier} · ₹${seat.price.toLocaleString('en-IN')}`;
-          modal3dStats.textContent = `${seat.sightline.visibilityPct}% in frame · ${seat.sightline.neckAngleDeg}° viewing angle (estimate)`;
+          modal3dStats.textContent = `${seat.sightline.visibilityPct}% in frame · Sound ${seat.acoustics.score} · ${seat.sightline.neckAngleDeg}° (estimate)`;
           sync3dButton();
           seat3dModal.showModal();
           requestAnimationFrame(() => preview3d.open(seat, venue, engine.seats));
@@ -304,7 +372,16 @@
         btn.addEventListener('click', () => {
           document.querySelectorAll('.mode-btn').forEach((b) => b.classList.remove('is-active'));
           btn.classList.add('is-active');
-          engine.setMode(btn.dataset.mode);
+          currentMode = btn.dataset.mode;
+          engine.setMode(currentMode);
+
+          const isSound = currentMode === 'sound';
+          soundLegend.classList.toggle('is-visible', isSound);
+          if (isSound) {
+            startSoundAudio(videoId, 80);
+          } else {
+            stopSoundAudio();
+          }
         });
       });
 

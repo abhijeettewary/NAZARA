@@ -1,4 +1,5 @@
 import { evaluateSeatSightline } from './raycaster.js';
+import { evaluatePointAcoustics, buildAcousticHeatmap } from './acoustics.js';
 
 export class SeatCanvasEngine {
   constructor(canvas, venue, callbacks = {}) {
@@ -14,6 +15,7 @@ export class SeatCanvasEngine {
     this.seatRadiusM = 0.36;
 
     this.seats = this.buildSeats(venue);
+    this.heatmapCanvas = buildAcousticHeatmap(venue);
     this.selectedIds = new Set();
     this.hoveredSeat = null;
 
@@ -69,6 +71,7 @@ export class SeatCanvasEngine {
           };
 
           seat.sightline = evaluateSeatSightline(seat, venue, 25);
+          seat.acoustics = evaluatePointAcoustics(x, y, venue);
           seats.push(seat);
         }
       });
@@ -266,6 +269,10 @@ export class SeatCanvasEngine {
     ctx.translate(this.offsetX, this.offsetY);
     ctx.scale(this.scale, this.scale);
 
+    if (this.mode === 'sound' && this.heatmapCanvas) {
+      ctx.drawImage(this.heatmapCanvas, 0, 0);
+    }
+
     if (this.mode === 'sightlines' && this.hoveredSeat) {
       this.drawSightlineBeam(ctx, this.hoveredSeat, ppm);
     }
@@ -327,7 +334,7 @@ export class SeatCanvasEngine {
     ctx.font = '700 13px "Figtree", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('STAGE', x + w / 2, y + h / 2);
+    ctx.fillText(this.venue.type === 'movie' ? 'SCREEN' : 'STAGE', x + w / 2, y + h / 2);
   }
 
   drawPillars(ctx, ppm) {
