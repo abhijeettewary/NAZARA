@@ -1,6 +1,3 @@
-import { evaluateSeatSightline } from './raycaster.js';
-import { evaluatePointAcoustics, buildAcousticHeatmap } from './acoustics.js';
-
 export class SeatCanvasEngine {
   constructor(canvas, venue, callbacks = {}) {
     this.canvas = canvas;
@@ -10,138 +7,297 @@ export class SeatCanvasEngine {
 
     this.mode = 'sightlines';
     this.maxSeats = 8;
-    this.minZoom = 0.7;
-    this.maxZoom = 3.0;
-    this.seatRadiusM = 0.36;
-
-    this.seats = this.buildSeats(venue);
-    this.heatmapCanvas = buildAcousticHeatmap(venue);
     this.selectedIds = new Set();
     this.hoveredSeat = null;
 
     this.scale = 1;
     this.offsetX = 0;
     this.offsetY = 0;
-    this.needsDraw = true;
-
     this.isDragging = false;
     this.dragMoved = false;
-    this.dragStartX = 0;
-    this.dragStartY = 0;
-    this.lastPanX = 0;
-    this.lastPanY = 0;
+    this.lastX = 0;
+    this.lastY = 0;
+
+    this.seats = this.buildSeats();
+    this.heatmapCanvas = this.buildSoundHeatmapCanvas();
 
     this.bindEvents();
     this.resize();
     this.resetView();
-    this.loop();
   }
 
-  buildSeats(venue) {
-    const taken = new Set(venue.takenSeats || []);
-    const pillars = venue.pillars || [];
+  clamp(val, min, max) {
+    return Math.max(min, Math.min(max, val));
+  }
+
+  computeSightline(x, y) {
+    const st = this.venue.stage;
+    const pillars = this.venue.pillars || [];
+    const rayCount = 25;
+    const rays = [];
+    let clearCount = 0;
+
+    for (let i = 0; i < rayCount; i++) {
+      const tx = st.x1 + (i / (rayCount - 1)) * (st.x2 - st.x1);
+      const ty = st.y;
+      const dx = tx - x;
+      const dy = ty - y;
+      const lenSq = dx * dx + dy * dy || 1;
+      let blocked = false;
+
+      for (const p of pillars) {
+        const t = this.clamp(((p.x - x) * dx + (p.y - y) * dy) / lenSq, 0, 1);
+        if (t <= 0.01 || t >= 0.99) continue;
+        const cx = x + t * dx;
+        const cy = y + t * dy;
+        const distSq = (p.x - cx) ** 2 + (p.y - cy) ** 2;
+        if (distSq <= p.radius * p.radius) {
+          blocked = true;
+          break;
+        }
+      }
+
+      if (!blocked) clearCount += 1;
+      rays.push({ tx, ty, blocked });
+    }
+
+    const visibilityPct = Math.round((clearCount / rayCount) * 100);
+    const visibilityLabel =
+      visibilityPct === 100
+        ? 'Clear'
+        : visibilityPct >= 80
+          ? 'Minor block'
+          : visibilityPct >= 50
+            ? 'Partial view'
+            : 'Obstructed';
+
+    const stageCenterX = (st.x1 + st.x2) / 2;
+    const firstRowY = this.venue.tiers[0]?.startY ?? 5;
+    const slope = this.venue.interiorTheme?.slope ?? 0.2;
+    const eyeY = Math.max(0, y - firstRowY) * slope + 1.2;
+    const forwardDist = Math.max(1.2, y - st.y);
+    const vertAngle = Math.atan2(Math.abs((st.focusHeight ?? 3.8) - eyeY), forwardDist) * (180 / Math.PI);
+    const horizAngle = Math.atan2(Math.abs(x - stageCenterX), forwardDist) * (180 / Math.PI);
+    const neckAngleDeg = Math.round(vertAngle * 0.75 + horizAngle * 0.45);
+    const neckLabel =
+      neckAngleDeg <= 18 ? 'Comfortable' : neckAngleDeg <= 32 ? 'Moderate' : 'Steep';
+
+    return { visibilityPct, visibilityLabel, neckAngleDeg, neckLabel, rays };
+  }
+
+  computeAcoustics(x, y, visibilityPct = 100) {
+    const w = this.venue.widthMetres;
+    const h = this.venue.heightMetres;
+    const st = this.venue.stage;
+    const cx = w / 2;
+    const normX = this.clamp((x - cx) / (w * 0.46), -1, 1);
+
+    const speakers = this.venue.speakers?.length
+      ? this.venue.speakers
+      : [
+          { x: st.x1, y: st.y + 0.4, angle: 75, spread: 70 },
+          { x: st.x2, y: st.y + 0.4, angle: 105, spread: 70 }
+        ];
+
+    const leftSpk = speakers[0];
+    const rightSpk = speakers[speakers.length - 1];
+    const distL = Math.hypot(x - leftSpk.x, y - leftSpk.y);
+    const distR = Math.hypot(x - rightSpk.x, y - rightSpk.y);
+    const avgDist = (distL + distR) / 2;
+
+    // Distance normalized from front row (0) to back wall (1)
+    const firstY = this.venue.tiers[0]?.startY ?? 5;
+    const distNorm = this.clamp((y - firstY) / Math.max(4, h - firstY - 1), 0, 1);
+
+    // Real physical stereo balance shift based on seat position across the hall
+    const pan = Number(this.clamp(normX * 0.88, -0.88, 0.88).toFixed(2));
+
+    // Off-axis speaker dispersion + distance air absorption + pillar acoustic shadow
+    const sidePenalty = Math.abs(normX);
+    const pillarPenalty = (100 - visibilityPct) / 100;
+    const baseCutoff = 16500 - sidePenalty * 8800 - distNorm * 6200 - pillarPenalty * 7500;
+    const cutoffHz = Math.round(this.clamp(baseCutoff, 1150, 16500));
+
+    // Inverse-square loudness curve (front louder, back quieter, behind pillar attenuated)
+    const refDist = Math.max(5.5, h * 0.42);
+    const rawGain = (refDist / Math.max(2.6, avgDist)) * (1 - pillarPenalty * 0.25);
+    const gain = Number(this.clamp(rawGain * 0.68, 0.18, 0.96).toFixed(3));
+    const gainDb = Number((20 * Math.log10(gain / 0.68)).toFixed(1));
+
+    // Direct-to-reverb ratio (dry in front, balanced mid-hall, reverberant in back/corners)
+    const reverbMix = Number(
+      this.clamp(0.08 + distNorm * 0.52 + sidePenalty * 0.14, 0.08, 0.76).toFixed(2)
+    );
+
+    // Low-frequency boundary resonance near back & side walls
+    const bassBoostDb = Number(
+      this.clamp((distNorm > 0.65 ? (distNorm - 0.65) * 14 : 0) + sidePenalty * 3.5, 0, 7.5).toFixed(1)
+    );
+
+    // Sweet spot acoustic score (0–100)
+    const idealDistScore = 1 - Math.abs(distNorm - 0.46) * 1.05;
+    const symmetryScore = 1 - sidePenalty * 0.62;
+    const clarityScore = (cutoffHz - 1150) / (16500 - 1150);
+    const rawScore = (idealDistScore * 0.42 + symmetryScore * 0.34 + clarityScore * 0.24) * 100 - pillarPenalty * 22;
+    const score = Math.round(this.clamp(rawScore, 34, 99));
+
+    const label =
+      score >= 88
+        ? 'Sweet spot'
+        : score >= 74
+          ? 'Balanced'
+          : score >= 58
+            ? 'Off-axis'
+            : 'Muffled';
+
+    return { score, label, pan, cutoffHz, gain, gainDb, reverbMix, bassBoostDb };
+  }
+
+  buildSeats() {
     const seats = [];
-    const centerX = venue.widthMetres / 2;
+    const takenSet = new Set(this.venue.takenSeats || []);
 
-    for (const tier of venue.tiers) {
-      tier.rows.forEach((rowLabel, rowIdx) => {
-        const y = tier.startY + rowIdx * tier.rowSpacing;
-        const totalWidth = (tier.seatsPerRow - 1) * tier.seatSpacing;
-        const startX = centerX - totalWidth / 2;
+    for (const tier of this.venue.tiers || []) {
+      const totalWidth = (tier.seatsPerRow - 1) * tier.seatSpacing;
+      const startX = (this.venue.widthMetres - totalWidth) / 2;
 
-        for (let i = 0; i < tier.seatsPerRow; i++) {
-          const num = i + 1;
-          const x = startX + i * tier.seatSpacing;
-          const id = `${rowLabel}-${num}`;
+      tier.rows.forEach((rowLabel, rIdx) => {
+        const y = tier.startY + rIdx * tier.rowSpacing;
+        for (let s = 0; s < tier.seatsPerRow; s++) {
+          const x = startX + s * tier.seatSpacing;
+          const id = `${rowLabel}-${s + 1}`;
+          const sightline = this.computeSightline(x, y);
+          const acoustics = this.computeAcoustics(x, y, sightline.visibilityPct);
 
-          const hitsPillar = pillars.some(
-            (p) => Math.hypot(x - p.x, y - p.y) < p.radius + 0.55
-          );
-          if (hitsPillar) continue;
-
-          const seat = {
+          seats.push({
             id,
             row: rowLabel,
-            number: num,
+            number: s + 1,
             tier: tier.name,
             price: tier.price,
             x,
             y,
-            taken: taken.has(id)
-          };
-
-          seat.sightline = evaluateSeatSightline(seat, venue, 25);
-          seat.acoustics = evaluatePointAcoustics(x, y, venue);
-          seats.push(seat);
+            taken: takenSet.has(id),
+            sightline,
+            acoustics
+          });
         }
       });
     }
+
     return seats;
   }
 
-  setMode(mode) {
-    this.mode = mode;
-    this.requestDraw();
+  buildSoundHeatmapCanvas() {
+    const off = document.createElement('canvas');
+    const cols = 64;
+    const rows = 48;
+    off.width = cols;
+    off.height = rows;
+    const octx = off.getContext('2d');
+    const img = octx.createImageData(cols, rows);
+
+    const w = this.venue.widthMetres;
+    const h = this.venue.heightMetres;
+    const startY = (this.venue.stage?.y ?? 2) + 1.2;
+
+    for (let py = 0; py < rows; py++) {
+      const wy = startY + (py / (rows - 1)) * (h - startY - 0.6);
+      for (let px = 0; px < cols; px++) {
+        const wx = 0.8 + (px / (cols - 1)) * (w - 1.6);
+        const { score } = this.computeAcoustics(wx, wy, 100);
+        const t = this.clamp((score - 42) / 56, 0, 1);
+
+        // Warm light-theme acoustic palette: soft amber-rose (weak) -> vibrant emerald (sweet spot)
+        const r = Math.round(217 + (21 - 217) * t);
+        const g = Math.round(119 + (128 - 119) * t);
+        const b = Math.round(6 + (61 - 6) * t);
+        const a = Math.round(48 + t * 115);
+
+        const idx = (py * cols + px) * 4;
+        img.data[idx] = r;
+        img.data[idx + 1] = g;
+        img.data[idx + 2] = b;
+        img.data[idx + 3] = a;
+      }
+    }
+
+    octx.putImageData(img, 0, 0);
+    return off;
   }
 
-  resize() {
-    const rect = this.canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    this.viewWidth = rect.width;
-    this.viewHeight = rect.height;
-    this.canvas.width = Math.round(rect.width * dpr);
-    this.canvas.height = Math.round(rect.height * dpr);
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.requestDraw();
-  }
-
-  resetView() {
-    const ppm = this.venue.pixelsPerMetre;
-    const worldW = this.venue.widthMetres * ppm;
-    const worldH = this.venue.heightMetres * ppm;
-    const fitScale = Math.min(
-      (this.viewWidth * 0.9) / worldW,
-      (this.viewHeight * 0.84) / worldH
-    );
-    this.scale = Math.max(this.minZoom, Math.min(this.maxZoom, fitScale));
-    this.offsetX = (this.viewWidth - worldW * this.scale) / 2;
-    this.offsetY = (this.viewHeight - worldH * this.scale) / 2 + 16;
-    this.requestDraw();
-  }
-
-  zoomBy(factor, cx = this.viewWidth / 2, cy = this.viewHeight / 2) {
-    const nextScale = Math.max(this.minZoom, Math.min(this.maxZoom, this.scale * factor));
-    if (nextScale === this.scale) return;
-
-    const worldX = (cx - this.offsetX) / this.scale;
-    const worldY = (cy - this.offsetY) / this.scale;
-
-    this.scale = nextScale;
-    this.offsetX = cx - worldX * this.scale;
-    this.offsetY = cy - worldY * this.scale;
-    this.requestDraw();
-  }
-
-  screenToMetres(clientX, clientY) {
-    const rect = this.canvas.getBoundingClientRect();
-    const sx = clientX - rect.left;
-    const sy = clientY - rect.top;
-    const ppm = this.venue.pixelsPerMetre;
+  worldToScreen(wx, wy) {
+    const ppm = this.venue.pixelsPerMetre || 30;
     return {
-      x: (sx - this.offsetX) / (this.scale * ppm),
-      y: (sy - this.offsetY) / (this.scale * ppm)
+      x: wx * ppm * this.scale + this.offsetX,
+      y: wy * ppm * this.scale + this.offsetY
     };
   }
 
-  findSeatAt(mx, my) {
-    const hitRadius = this.seatRadiusM * 1.35;
-    for (let i = 0; i < this.seats.length; i++) {
-      const s = this.seats[i];
-      if (Math.hypot(mx - s.x, my - s.y) <= hitRadius) {
-        return s;
+  screenToWorld(sx, sy) {
+    const ppm = this.venue.pixelsPerMetre || 30;
+    return {
+      x: (sx - this.offsetX) / (ppm * this.scale),
+      y: (sy - this.offsetY) / (ppm * this.scale)
+    };
+  }
+
+  resetView() {
+    const rect = this.canvas.getBoundingClientRect();
+    const cw = rect.width || 800;
+    const ch = rect.height || 600;
+    const ppm = this.venue.pixelsPerMetre || 30;
+    const worldW = this.venue.widthMetres * ppm;
+    const worldH = this.venue.heightMetres * ppm;
+
+    const padTop = 88;
+    const padBottom = 64;
+    const padX = 48;
+
+    const availW = Math.max(200, cw - padX * 2);
+    const availH = Math.max(200, ch - padTop - padBottom);
+    this.scale = Math.min(availW / worldW, availH / worldH, 1.35);
+
+    this.offsetX = (cw - worldW * this.scale) / 2;
+    this.offsetY = padTop + (availH - worldH * this.scale) / 2;
+    this.render();
+  }
+
+  zoomBy(factor) {
+    const rect = this.canvas.getBoundingClientRect();
+    const cx = (rect.width || 800) / 2;
+    const cy = (rect.height || 600) / 2;
+    this.zoomAt(cx, cy, factor);
+  }
+
+  zoomAt(cx, cy, factor) {
+    const prevScale = this.scale;
+    const nextScale = this.clamp(prevScale * factor, 0.55, 2.8);
+    const ratio = nextScale / prevScale;
+    this.offsetX = cx - (cx - this.offsetX) * ratio;
+    this.offsetY = cy - (cy - this.offsetY) * ratio;
+    this.scale = nextScale;
+    this.render();
+  }
+
+  setMode(mode) {
+    this.mode = mode === 'sound' ? 'sound' : 'sightlines';
+    this.render();
+  }
+
+  findSeatAt(sx, sy) {
+    const { x, y } = this.screenToWorld(sx, sy);
+    let closest = null;
+    let bestDistSq = 0.44 * 0.44;
+
+    for (const s of this.seats) {
+      const dSq = (s.x - x) ** 2 + (s.y - y) ** 2;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        closest = s;
       }
     }
-    return null;
+    return closest;
   }
 
   toggleSeat(seat) {
@@ -149,268 +305,312 @@ export class SeatCanvasEngine {
 
     if (this.selectedIds.has(seat.id)) {
       this.selectedIds.delete(seat.id);
+      this.callbacks.onLimit?.('');
     } else {
       if (this.selectedIds.size >= this.maxSeats) {
         this.callbacks.onLimit?.(`Maximum ${this.maxSeats} seats per booking.`);
         return;
       }
       this.selectedIds.add(seat.id);
+      this.callbacks.onLimit?.('');
     }
 
-    this.callbacks.onLimit?.('');
-    this.callbacks.onSelectionChange?.(this.getSelectedSeats());
-    this.requestDraw();
+    this.emitSelection(seat);
+    this.render();
   }
 
   removeSeatById(id) {
-    if (this.selectedIds.delete(id)) {
-      this.callbacks.onLimit?.('');
-      this.callbacks.onSelectionChange?.(this.getSelectedSeats());
-      this.requestDraw();
-    }
+    if (!this.selectedIds.has(id)) return;
+    this.selectedIds.delete(id);
+    this.callbacks.onLimit?.('');
+    this.emitSelection(null);
+    this.render();
   }
 
-  getSelectedSeats() {
-    return this.seats.filter((s) => this.selectedIds.has(s.id));
+  emitSelection(changedSeat = null) {
+    const selected = this.seats.filter((s) => this.selectedIds.has(s.id));
+    this.callbacks.onSelectionChange?.(selected, changedSeat);
   }
 
   bindEvents() {
-    window.addEventListener('resize', () => this.resize());
+    this.onResize = () => {
+      this.resize();
+      this.resetView();
+    };
+    window.addEventListener('resize', this.onResize);
 
     this.canvas.addEventListener('pointerdown', (e) => {
       this.isDragging = true;
       this.dragMoved = false;
-      this.dragStartX = e.clientX;
-      this.dragStartY = e.clientY;
-      this.lastPanX = e.clientX;
-      this.lastPanY = e.clientY;
-      this.canvas.setPointerCapture(e.pointerId);
+      this.lastX = e.clientX;
+      this.lastY = e.clientY;
       this.canvas.classList.add('is-dragging');
     });
 
-    this.canvas.addEventListener('pointermove', (e) => {
+    window.addEventListener('pointermove', (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+
       if (this.isDragging) {
-        const dx = e.clientX - this.lastPanX;
-        const dy = e.clientY - this.lastPanY;
-        if (Math.hypot(e.clientX - this.dragStartX, e.clientY - this.dragStartY) > 5) {
-          this.dragMoved = true;
-        }
+        const dx = e.clientX - this.lastX;
+        const dy = e.clientY - this.lastY;
+        if (Math.hypot(dx, dy) > 3) this.dragMoved = true;
         this.offsetX += dx;
         this.offsetY += dy;
-        this.lastPanX = e.clientX;
-        this.lastPanY = e.clientY;
-        this.requestDraw();
+        this.lastX = e.clientX;
+        this.lastY = e.clientY;
+        this.render();
         return;
       }
 
-      const pos = this.screenToMetres(e.clientX, e.clientY);
-      const seat = this.findSeatAt(pos.x, pos.y);
-      if (seat !== this.hoveredSeat) {
-        this.hoveredSeat = seat;
-        this.canvas.classList.toggle('is-pointer', Boolean(seat && !seat.taken));
-        this.callbacks.onHover?.(seat);
-        this.requestDraw();
+      if (sx < 0 || sy < 0 || sx > rect.width || sy > rect.height) {
+        if (this.hoveredSeat) {
+          this.hoveredSeat = null;
+          this.callbacks.onHover?.(null);
+          this.render();
+        }
+        return;
+      }
+
+      const hit = this.findSeatAt(sx, sy);
+      this.canvas.classList.toggle('is-pointer', Boolean(hit));
+      if (hit !== this.hoveredSeat) {
+        this.hoveredSeat = hit;
+        this.callbacks.onHover?.(hit);
+        this.render();
       }
     });
 
-    this.canvas.addEventListener('pointerup', (e) => {
+    window.addEventListener('pointerup', () => {
       this.isDragging = false;
       this.canvas.classList.remove('is-dragging');
-      if (!this.dragMoved) {
-        const pos = this.screenToMetres(e.clientX, e.clientY);
-        const seat = this.findSeatAt(pos.x, pos.y);
-        if (seat) this.toggleSeat(seat);
-      }
     });
 
-    this.canvas.addEventListener('pointerleave', () => {
-      if (this.hoveredSeat) {
-        this.hoveredSeat = null;
-        this.canvas.classList.remove('is-pointer');
-        this.callbacks.onHover?.(null);
-        this.requestDraw();
-      }
-    });
-
-    this.canvas.addEventListener('wheel', (e) => {
-      e.preventDefault();
+    this.canvas.addEventListener('click', (e) => {
+      if (this.dragMoved) return;
       const rect = this.canvas.getBoundingClientRect();
-      const factor = e.deltaY < 0 ? 1.12 : 0.89;
-      this.zoomBy(factor, e.clientX - rect.left, e.clientY - rect.top);
-    }, { passive: false });
+      const hit = this.findSeatAt(e.clientX - rect.left, e.clientY - rect.top);
+      if (hit) this.toggleSeat(hit);
+    });
 
     this.canvas.addEventListener('dblclick', (e) => {
-      const pos = this.screenToMetres(e.clientX, e.clientY);
-      const seat = this.findSeatAt(pos.x, pos.y);
-      if (seat) {
-        this.callbacks.onSeatDoubleClick?.(seat);
-      }
+      const rect = this.canvas.getBoundingClientRect();
+      const hit = this.findSeatAt(e.clientX - rect.left, e.clientY - rect.top);
+      if (hit) this.callbacks.onSeatDoubleClick?.(hit);
     });
+
+    this.canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const rect = this.canvas.getBoundingClientRect();
+        const factor = e.deltaY < 0 ? 1.12 : 0.89;
+        this.zoomAt(e.clientX - rect.left, e.clientY - rect.top, factor);
+      },
+      { passive: false }
+    );
   }
 
-  requestDraw() {
-    this.needsDraw = true;
+  resize() {
+    const rect = this.canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    this.canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  loop() {
-    if (this.needsDraw) {
-      this.draw();
-      this.needsDraw = false;
-    }
-    requestAnimationFrame(() => this.loop());
-  }
-
-  draw() {
+  render() {
     const ctx = this.ctx;
-    const ppm = this.venue.pixelsPerMetre;
+    const rect = this.canvas.getBoundingClientRect();
+    const cw = rect.width || 800;
+    const ch = rect.height || 600;
+    const ppm = this.venue.pixelsPerMetre || 30;
+    const unit = ppm * this.scale;
 
-    ctx.clearRect(0, 0, this.viewWidth, this.viewHeight);
-    ctx.save();
-    ctx.translate(this.offsetX, this.offsetY);
-    ctx.scale(this.scale, this.scale);
+    // Warm light alabaster stage backdrop
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.fillStyle = '#f3efe6';
+    ctx.fillRect(0, 0, cw, ch);
 
-    if (this.mode === 'sound' && this.heatmapCanvas) {
-      ctx.drawImage(this.heatmapCanvas, 0, 0);
-    }
+    // Hall architectural floor boundary
+    const hallTopLeft = this.worldToScreen(0.8, (this.venue.stage?.y ?? 2) + 1.2);
+    const hallW = (this.venue.widthMetres - 1.6) * unit;
+    const hallH = (this.venue.heightMetres - ((this.venue.stage?.y ?? 2) + 1.8)) * unit;
 
-    if (this.mode === 'sightlines' && this.hoveredSeat) {
-      this.drawSightlineBeam(ctx, this.hoveredSeat, ppm);
-    }
-
-    this.drawStage(ctx, ppm);
-    this.drawPillars(ctx, ppm);
-    this.drawSeats(ctx, ppm);
-
-    ctx.restore();
-  }
-
-  drawSightlineBeam(ctx, seat, ppm) {
-    const { rays } = seat.sightline;
-    const sx = seat.x * ppm;
-    const sy = seat.y * ppm;
-    const stageY = this.venue.stage.y * ppm;
-
-    const grad = ctx.createLinearGradient(sx, sy, sx, stageY);
-    grad.addColorStop(0, 'rgba(255, 182, 39, 0.22)');
-    grad.addColorStop(1, 'rgba(255, 182, 39, 0.04)');
-
-    ctx.fillStyle = grad;
-    for (let i = 0; i < rays.length - 1; i++) {
-      const r1 = rays[i];
-      const r2 = rays[i + 1];
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(r1.end.x * ppm, r1.end.y * ppm);
-      ctx.lineTo(r2.end.x * ppm, r2.end.y * ppm);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    ctx.strokeStyle = 'rgba(255, 182, 39, 0.45)';
+    ctx.fillStyle = '#fbf9f4';
+    ctx.strokeStyle = '#dfd8c8';
     ctx.lineWidth = 1.5;
-    for (const r of rays) {
-      if (!r.blocked) {
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.lineTo(r.end.x * ppm, r.end.y * ppm);
-        ctx.stroke();
-      }
-    }
-  }
-
-  drawStage(ctx, ppm) {
-    const st = this.venue.stage;
-    const x = st.x1 * ppm;
-    const y = (st.y - st.depth) * ppm;
-    const w = (st.x2 - st.x1) * ppm;
-    const h = st.depth * ppm;
-
-    ctx.fillStyle = '#FFB627';
     ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 6);
+    ctx.roundRect(hallTopLeft.x, hallTopLeft.y, hallW, hallH, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Sound Mode acoustic heatmap & speaker cones
+    if (this.mode === 'sound') {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(hallTopLeft.x, hallTopLeft.y, hallW, hallH, 12);
+      ctx.clip();
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(this.heatmapCanvas, hallTopLeft.x, hallTopLeft.y, hallW, hallH);
+      ctx.restore();
+
+      const speakers = this.venue.speakers || [];
+      speakers.forEach((spk) => {
+        const p = this.worldToScreen(spk.x, spk.y);
+        const radAngle = (spk.angle * Math.PI) / 180;
+        const halfSpread = ((spk.spread || 65) * Math.PI) / 360;
+        const coneR = Math.max(60, this.venue.heightMetres * 0.55 * unit);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.arc(p.x, p.y, coneR, radAngle - halfSpread, radAngle + halfSpread);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(21, 128, 61, 0.08)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(21, 128, 61, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = '#151720';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(4, 0.22 * unit), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    // Screen / Stage bar
+    const st = this.venue.stage;
+    const stL = this.worldToScreen(st.x1, st.y);
+    const stR = this.worldToScreen(st.x2, st.y);
+    const barH = Math.max(18, 0.65 * unit);
+
+    ctx.fillStyle = '#151720';
+    ctx.beginPath();
+    ctx.roundRect(stL.x, stL.y - barH / 2, stR.x - stL.x, barH, 8);
     ctx.fill();
 
-    ctx.fillStyle = '#17183B';
-    ctx.font = '700 13px "Figtree", sans-serif';
+    ctx.fillStyle = '#fbf9f4';
+    ctx.font = `700 ${Math.max(10, Math.round(11 * Math.min(1.2, this.scale)))}px Outfit, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(this.venue.type === 'movie' ? 'SCREEN' : 'STAGE', x + w / 2, y + h / 2);
-  }
+    ctx.fillText(
+      this.venue.type === 'movie' ? 'SCREEN' : 'STAGE',
+      (stL.x + stR.x) / 2,
+      stL.y
+    );
 
-  drawPillars(ctx, ppm) {
-    const pillars = this.venue.pillars || [];
-    for (const p of pillars) {
-      const px = p.x * ppm;
-      const py = p.y * ppm;
-      const pr = p.radius * ppm;
+    // Tier labels & row letters
+    ctx.font = `600 ${Math.max(10, Math.round(10.5 * Math.min(1.2, this.scale)))}px Outfit, sans-serif`;
+    for (const tier of this.venue.tiers || []) {
+      const labelPos = this.worldToScreen(this.venue.widthMetres / 2, tier.startY - 0.65);
+      ctx.fillStyle = '#5a5f70';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${tier.name} · ₹${tier.price.toLocaleString('en-IN')}`, labelPos.x, labelPos.y);
 
-      ctx.fillStyle = '#5B617A';
-      ctx.beginPath();
-      ctx.arc(px, py, pr, 0, Math.PI * 2);
-      ctx.fill();
+      const totalWidth = (tier.seatsPerRow - 1) * tier.seatSpacing;
+      const leftX = (this.venue.widthMetres - totalWidth) / 2 - 0.85;
+      const rightX = (this.venue.widthMetres + totalWidth) / 2 + 0.85;
 
-      ctx.strokeStyle = '#9FA3B8';
+      tier.rows.forEach((rowLabel, rIdx) => {
+        const y = tier.startY + rIdx * tier.rowSpacing;
+        const lp = this.worldToScreen(leftX, y);
+        const rp = this.worldToScreen(rightX, y);
+        ctx.fillStyle = '#7a7467';
+        ctx.textAlign = 'right';
+        ctx.fillText(rowLabel, lp.x, lp.y);
+        ctx.textAlign = 'left';
+        ctx.fillText(rowLabel, rp.x, rp.y);
+      });
+    }
+
+    // Sightline rays (in Seat preview mode) OR acoustic ripples (in Sound mode)
+    const activeSeat = this.hoveredSeat;
+    if (activeSeat && this.mode === 'sightlines') {
+      const sp = this.worldToScreen(activeSeat.x, activeSeat.y);
+      activeSeat.sightline.rays.forEach((ray) => {
+        const tp = this.worldToScreen(ray.tx, ray.ty);
+        ctx.beginPath();
+        ctx.moveTo(sp.x, sp.y);
+        ctx.lineTo(tp.x, tp.y);
+        ctx.strokeStyle = ray.blocked
+          ? 'rgba(220, 38, 38, 0.34)'
+          : 'rgba(21, 128, 61, 0.24)';
+        ctx.lineWidth = ray.blocked ? 1.5 : 1.1;
+        ctx.stroke();
+      });
+    } else if (activeSeat && this.mode === 'sound') {
+      const sp = this.worldToScreen(activeSeat.x, activeSeat.y);
+      [0.85, 1.45].forEach((rMul, idx) => {
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, rMul * unit, 0, Math.PI * 2);
+        ctx.strokeStyle = idx === 0 ? 'rgba(166, 27, 62, 0.45)' : 'rgba(166, 27, 62, 0.2)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+    }
+
+    // Pillars
+    for (const p of this.venue.pillars || []) {
+      const pp = this.worldToScreen(p.x, p.y);
+      const pr = Math.max(7, p.radius * unit);
+      ctx.fillStyle = '#3f3b35';
+      ctx.strokeStyle = '#151720';
       ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(pp.x, pp.y, pr, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#9FA3B8';
-      ctx.font = '500 11px "DM Mono", monospace';
+      ctx.fillStyle = '#5a5f70';
+      ctx.font = '600 10px Outfit, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(p.label, px, py + pr + 13);
+      ctx.fillText(p.label, pp.x, pp.y + pr + 10);
     }
-  }
 
-  drawSeats(ctx, ppm) {
-    const baseR = this.seatRadiusM * ppm;
-
-    for (const seat of this.seats) {
-      const sx = seat.x * ppm;
-      const sy = seat.y * ppm;
-      const isHovered = this.hoveredSeat && this.hoveredSeat.id === seat.id;
-      const isSelected = this.selectedIds.has(seat.id);
-      const r = isHovered && !seat.taken ? baseR * 1.25 : baseR;
+    // Seats
+    const seatR = Math.max(5.5, 0.34 * unit);
+    for (const s of this.seats) {
+      const sp = this.worldToScreen(s.x, s.y);
+      const isSelected = this.selectedIds.has(s.id);
+      const isHovered = this.hoveredSeat && this.hoveredSeat.id === s.id;
 
       ctx.beginPath();
-      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.arc(sp.x, sp.y, seatR, 0, Math.PI * 2);
 
-      if (seat.taken) {
-        ctx.fillStyle = '#262B3A';
+      if (s.taken) {
+        ctx.fillStyle = '#dfd9cc';
         ctx.fill();
-        ctx.strokeStyle = '#6B728A';
-        ctx.lineWidth = 1.6;
-        const c = r * 0.42;
-        ctx.beginPath();
-        ctx.moveTo(sx - c, sy - c);
-        ctx.lineTo(sx + c, sy + c);
-        ctx.moveTo(sx + c, sy - c);
-        ctx.lineTo(sx - c, sy + c);
+        ctx.strokeStyle = '#c5beaf';
+        ctx.lineWidth = 1;
         ctx.stroke();
-      } else if (isSelected) {
-        ctx.fillStyle = '#FFB627';
-        ctx.fill();
-        ctx.strokeStyle = '#17183B';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(sx - r * 0.4, sy);
-        ctx.lineTo(sx - r * 0.1, sy + r * 0.32);
-        ctx.lineTo(sx + r * 0.42, sy - r * 0.3);
-        ctx.stroke();
-      } else {
-        ctx.fillStyle = isHovered ? '#FFB627' : '#C8CCD8';
-        ctx.fill();
-        if (isHovered) {
-          ctx.strokeStyle = '#FFFFFF';
-          ctx.lineWidth = 2;
-          ctx.stroke();
-        }
-      }
 
-      if (isHovered) {
-        ctx.fillStyle = '#E8E9F2';
-        ctx.font = '500 12px "DM Mono", monospace';
-        ctx.textAlign = 'left';
+        ctx.fillStyle = '#8b8579';
+        ctx.font = `700 ${Math.max(8, Math.round(seatR * 1.15))}px Outfit, sans-serif`;
+        ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(seat.id, sx + r + 6, sy);
+        ctx.fillText('×', sp.x, sp.y + 0.5);
+      } else if (isSelected) {
+        ctx.fillStyle = '#a61b3e';
+        ctx.fill();
+        ctx.strokeStyle = '#6f0f28';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `700 ${Math.max(8, Math.round(seatR * 1.15))}px Outfit, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('✓', sp.x, sp.y + 0.5);
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = isHovered ? '#151720' : '#aba292';
+        ctx.lineWidth = isHovered ? 2.2 : 1.25;
+        ctx.stroke();
       }
     }
   }

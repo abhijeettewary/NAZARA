@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NAZARA — Choose seats</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/studio.css" />
   <script type="importmap">
@@ -15,25 +18,27 @@
     }
   </script>
 </head>
-<body class="lights-down">
+<body class="studio-light">
   <main class="studio-shell">
     <section class="studio-stage" aria-label="Interactive venue seat map">
       <div class="studio-topbar">
         <div class="studio-brand">
           <a href="/des.html">NAZARA</a>
-          <select id="venueSelect" class="input" style="min-height: 32px; padding: 0 10px; font-size: 14px; width: auto;" aria-label="Select venue"></select>
+          <div class="studio-venue-info">
+            <span id="venueTitle" class="studio-venue-name">Loading venue…</span>
+            <span id="venueSubMeta" class="studio-venue-meta"></span>
+          </div>
         </div>
 
         <div id="modeSwitch" class="mode-switch" role="tablist" aria-label="Studio view mode">
-          <button class="mode-btn" type="button" data-mode="standard">Standard</button>
-          <button class="mode-btn is-active" type="button" data-mode="sightlines">Sightlines</button>
+          <button class="mode-btn is-active" type="button" data-mode="sightlines">Seat preview</button>
           <button class="mode-btn" type="button" data-mode="sound">Sound</button>
         </div>
 
         <div id="studioLegend" class="studio-legend" aria-label="Seat key">
           <span class="legend-item"><span class="legend-dot free"></span>Free</span>
           <span class="legend-item"><span class="legend-dot selected"></span>Selected (✓)</span>
-          <span class="legend-item"><span class="legend-dot taken"></span>Taken (✕)</span>
+          <span class="legend-item"><span class="legend-dot taken"></span>Taken (×)</span>
         </div>
       </div>
 
@@ -60,7 +65,9 @@
       <div id="soundLegend" class="sound-legend" aria-label="Sound heatmap key">
         <span>Weaker</span>
         <span class="sound-gradient"></span>
-        <span>Clearer</span>
+        <span>Sweet spot</span>
+        <span id="soundLiveReadout" class="sound-live-readout">Move over seats to hear acoustics</span>
+        <button id="muteAudioBtn" class="sound-mute-btn" type="button">Mute</button>
       </div>
     </section>
 
@@ -76,6 +83,21 @@
       <div id="povBox" class="pov-box">
         <canvas id="povCanvas" width="320" height="128" aria-label="Architectural 2D view from seat"></canvas>
         <div id="povCaption" class="pov-caption">Your 2D architectural view</div>
+      </div>
+
+      <div id="acousticDetailBar" class="acoustic-detail-bar" aria-label="Live seat acoustic profile">
+        <div class="acoustic-metric">
+          <span class="acoustic-metric-label">Balance</span>
+          <span id="acPanVal" class="acoustic-metric-val">Center</span>
+        </div>
+        <div class="acoustic-metric">
+          <span class="acoustic-metric-label">Clarity</span>
+          <span id="acClarityVal" class="acoustic-metric-val">—</span>
+        </div>
+        <div class="acoustic-metric">
+          <span class="acoustic-metric-label">Level</span>
+          <span id="acLevelVal" class="acoustic-metric-val">—</span>
+        </div>
       </div>
 
       <div id="gaugesBox" class="gauges">
@@ -105,7 +127,7 @@
       </div>
 
       <div class="selected-section">
-        <h2 id="selectionHeading" class="t-20">Your seats</h2>
+        <h2 id="selectionHeading">Your seats</h2>
         <p id="limitMsg" class="limit-msg" role="status"></p>
         <ul id="selectedList" class="selected-list">
           <li class="t-14 muted">No seats selected yet.</li>
@@ -118,14 +140,12 @@
     </aside>
   </main>
 
-  <div id="soundAudioHost" style="position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden;" aria-hidden="true"></div>
-
   <dialog id="seat3dModal" class="preview-3d-dialog" aria-label="3D seat view">
     <div class="preview-3d-shell">
       <header class="preview-3d-head">
         <div>
           <strong id="modal3dTitle" class="mono t-20">Seat —</strong>
-          <span id="modal3dMeta" class="t-14 muted" style="margin-left: var(--s-12);"></span>
+          <span id="modal3dMeta" class="t-14 muted" style="margin-left: 12px;"></span>
         </div>
         <button id="close3dBtn" class="btn btn-secondary" type="button">Close</button>
       </header>
@@ -148,6 +168,7 @@
   <script type="module">
     import { SeatCanvasEngine } from '/js/canvasEngine.js';
     import { Seat3DPreview } from '/js/seat3dPreview.js';
+    import { SpatialAudioEngine } from '/js/spatialAudio.js';
 
     const canvas = document.getElementById('seatCanvas');
     const povCanvas = document.getElementById('povCanvas');
@@ -155,7 +176,8 @@
     const povCaption = document.getElementById('povCaption');
     const povBox = document.getElementById('povBox');
     const gaugesBox = document.getElementById('gaugesBox');
-    const venueSelect = document.getElementById('venueSelect');
+    const venueTitle = document.getElementById('venueTitle');
+    const venueSubMeta = document.getElementById('venueSubMeta');
     const modeSwitch = document.getElementById('modeSwitch');
     const studioLegend = document.getElementById('studioLegend');
     const studioControls = document.getElementById('studioControls');
@@ -163,7 +185,12 @@
     const openGroundTitle = document.getElementById('openGroundTitle');
     const selectionHeading = document.getElementById('selectionHeading');
     const soundLegend = document.getElementById('soundLegend');
-    const soundAudioHost = document.getElementById('soundAudioHost');
+    const soundLiveReadout = document.getElementById('soundLiveReadout');
+    const muteAudioBtn = document.getElementById('muteAudioBtn');
+    const acousticDetailBar = document.getElementById('acousticDetailBar');
+    const acPanVal = document.getElementById('acPanVal');
+    const acClarityVal = document.getElementById('acClarityVal');
+    const acLevelVal = document.getElementById('acLevelVal');
     const hoverSeatCode = document.getElementById('hoverSeatCode');
     const hoverSeatTier = document.getElementById('hoverSeatTier');
     const hoverSeatPrice = document.getElementById('hoverSeatPrice');
@@ -186,39 +213,29 @@
     const reset3dLookBtn = document.getElementById('reset3dLookBtn');
     const toggle3dSeatBtn = document.getElementById('toggle3dSeatBtn');
 
-    let soundIframe = null;
+    const spatialAudio = new SpatialAudioEngine();
     let currentMode = 'sightlines';
+    let lastListeningSeat = null;
 
-    function startSoundAudio(videoId, initialVolume = 75) {
-      if (soundIframe || !videoId) return;
-      const iframe = document.createElement('iframe');
-      iframe.width = '1';
-      iframe.height = '1';
-      iframe.allow = 'autoplay; encrypted-media';
-      iframe.src = `https://www.youtube.com/embed/${videoId}?enablejsapi=1&autoplay=1&mute=0&loop=1&playlist=${videoId}`;
-      iframe.addEventListener('load', () => {
-        setTimeout(() => setSoundVolume(initialVolume), 500);
-      });
-      soundAudioHost.innerHTML = '';
-      soundAudioHost.appendChild(iframe);
-      soundIframe = iframe;
+    function formatPan(pan) {
+      if (Math.abs(pan) < 0.09) return 'Center';
+      const pct = Math.round(Math.abs(pan) * 100);
+      return pan < 0 ? `${pct}% Left` : `${pct}% Right`;
     }
 
-    function stopSoundAudio() {
-      soundAudioHost.innerHTML = '';
-      soundIframe = null;
+    function updateAcousticReadout(seat) {
+      if (!seat || !seat.acoustics) return;
+      const a = seat.acoustics;
+      const panText = formatPan(a.pan);
+      const khzText = `${(a.cutoffHz / 1000).toFixed(1)} kHz`;
+      const dbText = `${a.gainDb >= 0 ? '+' : ''}${a.gainDb} dB`;
+
+      acPanVal.textContent = panText;
+      acClarityVal.textContent = khzText;
+      acLevelVal.textContent = dbText;
+      soundLiveReadout.textContent = `Listening ${seat.id} · ${panText} · ${khzText} · ${dbText}`;
     }
 
-    function setSoundVolume(score) {
-      if (!soundIframe) return;
-      const vol = Math.max(5, Math.min(100, Math.round(score)));
-      soundIframe.contentWindow?.postMessage(
-        JSON.stringify({ event: 'command', func: 'setVolume', args: [vol] }),
-        '*'
-      );
-    }
-
-    // Venue-specific 2D architectural perspective preview
     function drawPov(seat, venue) {
       const w = povCanvas.width;
       const h = povCanvas.height;
@@ -238,7 +255,6 @@
       const isMovie = venue.type === 'movie';
       const isBalcony = /balcony|upper/i.test(seat.tier || '');
 
-      // Perspective scale based on row distance & lateral seat offset
       const distNorm = Math.min(1, Math.max(0.15, (seat.y - venue.stage.y) / venue.heightMetres));
       const lateralShift = ((venue.widthMetres / 2 - seat.x) / (venue.widthMetres / 2)) * 28;
       const frameW = w * (0.76 - distNorm * 0.24);
@@ -246,7 +262,6 @@
       const frameX = (w - frameW) / 2 + lateralShift;
       const frameY = isBalcony ? h * 0.32 : (h - frameH) / 2 - 4;
 
-      // Side perspective acoustic walls matching the specific hall
       const wallCol = venue.interiorTheme?.wallColor || '#1b1d28';
       povCtx.fillStyle = wallCol;
       povCtx.globalAlpha = 0.32;
@@ -268,7 +283,6 @@
       povCtx.globalAlpha = 1;
 
       if (isMovie) {
-        // Illuminated curved cinema screen
         const scrGrad = povCtx.createRadialGradient(
           frameX + frameW / 2,
           frameY + frameH / 2,
@@ -285,7 +299,6 @@
         povCtx.lineWidth = 3;
         povCtx.strokeRect(frameX, frameY, frameW, frameH);
       } else {
-        // Proscenium auditorium backdrop + overhead lighting wash
         const bgGrad = povCtx.createRadialGradient(
           frameX + frameW / 2,
           frameY + frameH * 0.7,
@@ -299,22 +312,18 @@
         povCtx.fillStyle = bgGrad;
         povCtx.fillRect(frameX, frameY, frameW, frameH);
 
-        // Hardwood stage deck apron
         povCtx.fillStyle = '#473122';
         povCtx.fillRect(frameX - 6, frameY + frameH - 7, frameW + 12, 9);
 
-        // Velvet proscenium curtains & valance
         povCtx.fillStyle = style === 'science-city-grand' ? '#1c2b4f' : '#6e0d1c';
         povCtx.fillRect(frameX - 6, frameY - 4, 14, frameH + 4);
         povCtx.fillRect(frameX + frameW - 8, frameY - 4, 14, frameH + 4);
         povCtx.fillRect(frameX - 6, frameY - 4, frameW + 12, 10);
 
-        // Gold valance trim
         povCtx.fillStyle = '#d9b15f';
         povCtx.fillRect(frameX - 6, frameY + 5, frameW + 12, 2);
       }
 
-      // Real geometric pillar occlusion shadows from 25-ray sightline math
       const rays = seat.sightline.rays;
       const sliceW = frameW / rays.length;
       povCtx.fillStyle = '#18141a';
@@ -325,7 +334,6 @@
         }
       });
 
-      // Balcony parapet silhouette when hovering an Upper Balcony seat
       if (isBalcony && !isMovie) {
         povCtx.fillStyle = '#261b18';
         povCtx.fillRect(0, h - 16, w, 16);
@@ -358,12 +366,12 @@
       const { score, label } = seat.acoustics;
       soundValue.textContent = `${score} · ${label}`;
       soundBar.style.width = `${score}%`;
-      soundBar.className = score >= 85 ? 'gauge-fill' : 'gauge-fill is-neutral';
+      soundBar.className = score >= 82 ? 'gauge-fill' : 'gauge-fill is-neutral';
 
       const neckPct = Math.min(100, Math.round((neckAngleDeg / 50) * 100));
       neckValue.textContent = `${neckAngleDeg}° ${neckLabel}`;
       neckBar.style.width = `${neckPct}%`;
-      neckBar.className = neckAngleDeg > 35 ? 'gauge-fill is-neutral' : 'gauge-fill';
+      neckBar.className = neckAngleDeg > 32 ? 'gauge-fill is-neutral' : 'gauge-fill';
     }
 
     function setupOpenGroundMode(venue) {
@@ -439,37 +447,37 @@
 
     async function init() {
       drawPov(null, null);
-      const res = await fetch('/api/venues');
-      const venues = await res.json();
-      if (!venues.length) return;
 
       const params = new URLSearchParams(window.location.search);
       const requestedSlug = params.get('venue');
-      const venue =
-        venues.find((v) => v.slug === requestedSlug) ||
-        venues.find((v) => v.type === 'movie') ||
-        venues[0];
+      const showDate = params.get('date') || '';
+      const showTime = params.get('time') || '';
 
-      venueSelect.innerHTML = venues
-        .map(
-          (v) =>
-            `<option value="${v.slug}" ${v.slug === venue.slug ? 'selected' : ''}>${v.name} (${v.isOpenGround ? 'Open Ground' : v.type})</option>`
-        )
-        .join('');
+      let venue = null;
+      if (requestedSlug) {
+        const singleRes = await fetch(`/api/venues/${encodeURIComponent(requestedSlug)}`);
+        if (singleRes.ok) venue = await singleRes.json();
+      }
+      if (!venue) {
+        const listRes = await fetch('/api/venues');
+        const venues = await listRes.json();
+        venue = venues.find((v) => v.type === 'movie') || venues[0];
+      }
+      if (!venue) return;
 
-      venueSelect.addEventListener('change', () => {
-        stopSoundAudio();
-        window.location.search = `?venue=${encodeURIComponent(venueSelect.value)}`;
-      });
+      venueTitle.textContent = venue.name;
+      venueSubMeta.textContent = [venue.eventTitle, showDate, showTime, venue.city]
+        .filter(Boolean)
+        .join(' · ');
+      document.title = `${venue.eventTitle} · ${venue.name} — NAZARA`;
 
-      const isOpenGround = Boolean(venue.isOpenGround || /maidan|open ground|aquatica ground/i.test(venue.name));
+      const isOpenGround = Boolean(
+        venue.isOpenGround || /maidan|open ground|aquatica ground/i.test(venue.name)
+      );
       if (isOpenGround) {
         setupOpenGroundMode(venue);
         return;
       }
-
-      const isMovie = venue.type === 'movie';
-      const videoId = isMovie ? (venue.trailerYoutubeId || 'ZwyC49bfXGA') : '';
 
       const preview3d = new Seat3DPreview(seat3dViewport);
       let active3dSeat = null;
@@ -482,20 +490,27 @@
             hoverSeatPrice.textContent = '';
             drawPov(null, venue);
             updateGauges(null);
+
+            if (currentMode === 'sound' && lastListeningSeat) {
+              spatialAudio.updateForSeat(lastListeningSeat);
+              updateAcousticReadout(lastListeningSeat);
+            }
             return;
           }
+
           hoverSeatCode.textContent = seat.id;
           hoverSeatTier.textContent = seat.taken ? `${seat.tier} · Taken` : seat.tier;
           hoverSeatPrice.textContent = `₹${seat.price.toLocaleString('en-IN')}`;
           drawPov(seat, venue);
           updateGauges(seat);
+          updateAcousticReadout(seat);
 
-          if (currentMode === 'sound' && isMovie) {
-            setSoundVolume(seat.acoustics.score);
+          if (currentMode === 'sound') {
+            spatialAudio.updateForSeat(seat);
           }
         },
         onSeatDoubleClick(seat) {
-          stopSoundAudio();
+          spatialAudio.stop();
           active3dSeat = seat;
           modal3dTitle.textContent = `Seat ${seat.id}`;
           modal3dMeta.textContent = `${seat.tier} · ₹${seat.price.toLocaleString('en-IN')}`;
@@ -504,7 +519,17 @@
           seat3dModal.showModal();
           requestAnimationFrame(() => preview3d.open(seat, venue, engine.seats));
         },
-        onSelectionChange(seats) {
+        onSelectionChange(seats, changedSeat) {
+          if (changedSeat && engine.selectedIds.has(changedSeat.id)) {
+            lastListeningSeat = changedSeat;
+            if (currentMode === 'sound') {
+              spatialAudio.updateForSeat(changedSeat);
+              updateAcousticReadout(changedSeat);
+            }
+          } else if (seats.length > 0) {
+            lastListeningSeat = seats[seats.length - 1];
+          }
+
           if (seats.length === 0) {
             selectedList.innerHTML = '<li class="t-14 muted">No seats selected yet.</li>';
             payBtn.disabled = true;
@@ -532,6 +557,11 @@
         }
       });
 
+      // Default center-hall reference seat for Sound mode start
+      const defaultCenterSeat =
+        engine.seats[Math.floor(engine.seats.length * 0.5)] || engine.seats[0];
+      lastListeningSeat = defaultCenterSeat;
+
       function sync3dButton() {
         if (!active3dSeat) return;
         if (active3dSeat.taken) {
@@ -555,12 +585,22 @@
 
           const isSound = currentMode === 'sound';
           soundLegend.classList.toggle('is-visible', isSound);
-          if (isSound && isMovie && videoId) {
-            startSoundAudio(videoId, 80);
+          acousticDetailBar.classList.toggle('is-visible', isSound);
+
+          if (isSound) {
+            const refSeat = engine.hoveredSeat || lastListeningSeat || defaultCenterSeat;
+            spatialAudio.start(refSeat);
+            updateAcousticReadout(refSeat);
           } else {
-            stopSoundAudio();
+            spatialAudio.stop();
           }
         });
+      });
+
+      muteAudioBtn.addEventListener('click', () => {
+        const nextMuted = !spatialAudio.isMuted;
+        spatialAudio.setMuted(nextMuted);
+        muteAudioBtn.textContent = nextMuted ? 'Unmute' : 'Mute';
       });
 
       selectedList.addEventListener('click', (e) => {
@@ -583,9 +623,13 @@
       close3dBtn.addEventListener('click', () => {
         preview3d.dispose();
         seat3dModal.close();
+        if (currentMode === 'sound') {
+          spatialAudio.start(lastListeningSeat || defaultCenterSeat);
+        }
       });
 
       seat3dModal.addEventListener('close', () => preview3d.dispose());
+      window.addEventListener('beforeunload', () => spatialAudio.stop());
     }
 
     init();
