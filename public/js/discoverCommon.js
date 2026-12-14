@@ -27,7 +27,6 @@ export function getEventLink(venue) {
   return `/booking.html?venue=${encodeURIComponent(venue.slug)}`;
 }
 
-// Deduplicate movies by eventTitle so a movie playing in 2 theatres shows once on discovery
 export function uniqueByEvent(venues) {
   const map = new Map();
   for (const v of venues) {
@@ -76,6 +75,7 @@ export function createHeroCarousel() {
     bookBtn.href = getEventLink(v);
     bookBtn.textContent = v.type === 'movie' ? 'Select theatre' : 'Book seats';
     price.textContent = `₹${getMinPrice(v).toLocaleString('en-IN')} onwards`;
+    poster.referrerPolicy = 'no-referrer';
     poster.src = v.posterUrl;
     poster.alt = v.eventTitle;
 

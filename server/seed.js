@@ -5,6 +5,30 @@ import 'dotenv/config';
 import mongoose from 'mongoose';
 import { Venue } from './models/Venue.js';
 
+const POSTERS = {
+  ramayana: 'https://image.tmdb.org/t/p/original/dPrtk4iNf6T5w8fWfg4uxDDbJSW.jpg',
+  doomsday: 'https://image.tmdb.org/t/p/original/3DSrNTHvf7Kiaz6yCqx1665pm9T.jpg',
+  king: 'https://commons.wikimedia.org/wiki/Special:FilePath/King_Brand_New_Poster.jpg',
+  dune3: 'https://m.media-amazon.com/images/M/MV5BZmE1ODE1ZTUtNzc4OS00NmFhLTlkMTYtOGE5OThhNTczOGIyXkEyXkFqcGc@._V1_.jpg',
+  tataAudi: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=3840&q=95',
+  gopalMaidan: 'https://images.unsplash.com/photo-1459749411175-04bf5292ceea?auto=format&fit=crop&w=3840&q=95',
+  kalaMandir: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=3840&q=95',
+  scienceCity: 'https://images.unsplash.com/photo-1507838153414-b4b713384a76?auto=format&fit=crop&w=3840&q=95',
+  aquatica: 'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&w=3840&q=95',
+  ecoPark: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=3840&q=95'
+};
+
+const DESCRIPTIONS = {
+  ramayana:
+    'When Rakshasa emperor Ravana, invincible to all but man, conquers the three worlds, Prince Rama enters perilous exile with Sita and Lakshmana. When Ravana abducts Sita, Rama rises to lead the greatest war ever fought.',
+  doomsday:
+    'Fourteen months after the events of Thunderbolts*, the Avengers, Wakandans, Fantastic Four, and the original X-Men unite across realities to confront Doctor Doom before the multiverse collapses.',
+  king:
+    'Directed by Siddharth Anand and starring Shah Rukh Khan, Suhana Khan, Deepika Padukone, and Abhishek Bachchan, a seasoned figure from the shadows is pulled into a relentless underworld war in a high-octane action thriller spanning continents.',
+  dune3:
+    'Nearly two decades after Paul Atreides seized control of the Imperium, the Emperor must face the consequences of his reign as old allies return, rebellion brews, and a sweeping conspiracy threatens everything he loves.'
+};
+
 const pjpGeometry = {
   isOpenGround: false,
   widthMetres: 26,
@@ -110,7 +134,6 @@ const imaxGeometry = {
   }
 };
 
-// 1. Kala Mandir Auditorium, Shakespeare Sarani, Kolkata (~1,100 capacity, classic teak wood + crimson velvet + elevated balcony)
 const kalaMandirGeometry = {
   isOpenGround: false,
   widthMetres: 26,
@@ -140,7 +163,6 @@ const kalaMandirGeometry = {
   }
 };
 
-// 2. Science City Main Auditorium, EM Bypass, Kolkata (~2,200 capacity, wide 24m grand stage, dark walnut & slate baffles, navy seating)
 const scienceCityGeometry = {
   isOpenGround: false,
   widthMetres: 34,
@@ -167,7 +189,6 @@ const scienceCityGeometry = {
   }
 };
 
-// 3. Tata Auditorium, XLRI Campus, Jamshedpur (~1,500 capacity, warm geometric walnut acoustic walls, amber coves, deep maroon seating)
 const tataXlriGeometry = {
   isOpenGround: false,
   widthMetres: 28,
@@ -194,7 +215,6 @@ const tataXlriGeometry = {
   }
 };
 
-// Open Ground / Maidan (NO seat map layout and NO 3D preview)
 const openGroundGeometry = {
   isOpenGround: true,
   widthMetres: 32,
@@ -227,8 +247,8 @@ const initialVenues = [
     type: 'movie',
     eventTitle: 'Ramayana',
     subtitle: 'U · 3h 15m · Epic, Mythological · Hindi',
-    description: 'When Ravana conquers the three worlds, Rama enters perilous exile and rises to fight the greatest war ever. Preview PJP Cinépolis Audi 1 in real 3D before booking.',
-    posterUrl: 'https://img.youtube.com/vi/lNaSdnz2I8g/maxresdefault.jpg',
+    description: DESCRIPTIONS.ramayana,
+    posterUrl: POSTERS.ramayana,
     language: 'Hindi',
     category: 'Dolby Atmos',
     featured: true,
@@ -246,8 +266,8 @@ const initialVenues = [
     type: 'movie',
     eventTitle: 'Ramayana',
     subtitle: 'U · 3h 15m · Epic, Mythological · Hindi',
-    description: 'Experience Ramayana in 3D at Miraj Cinemas Golmuri with full 3D seat-angle verification.',
-    posterUrl: 'https://img.youtube.com/vi/lNaSdnz2I8g/maxresdefault.jpg',
+    description: DESCRIPTIONS.ramayana,
+    posterUrl: POSTERS.ramayana,
     language: 'Hindi',
     category: '3D',
     featured: false,
@@ -265,8 +285,8 @@ const initialVenues = [
     type: 'movie',
     eventTitle: 'Avengers: Doomsday',
     subtitle: 'UA13+ · Sci-Fi, Action · English',
-    description: 'The Avengers, Fantastic Four, and X-Men unite against Doctor Doom. Inspect PJP Cinépolis Audi 2 in 3D with the official trailer playing live.',
-    posterUrl: 'https://img.youtube.com/vi/Wb8Tq_HD4E8/maxresdefault.jpg',
+    description: DESCRIPTIONS.doomsday,
+    posterUrl: POSTERS.doomsday,
     language: 'English',
     category: 'Dolby Atmos',
     featured: true,
@@ -284,8 +304,8 @@ const initialVenues = [
     type: 'movie',
     eventTitle: 'KING',
     subtitle: 'UA16+ · Action, Thriller · Hindi',
-    description: 'Shah Rukh Khan returns in Siddharth Anand’s high-octane action spectacle. Double-click any seat to preview the screen in 3D.',
-    posterUrl: 'https://img.youtube.com/vi/ZwyC49bfXGA/maxresdefault.jpg',
+    description: DESCRIPTIONS.king,
+    posterUrl: POSTERS.king,
     language: 'Hindi',
     category: 'Dolby',
     featured: true,
@@ -303,8 +323,8 @@ const initialVenues = [
     type: 'movie',
     eventTitle: 'Dune: Part Three',
     subtitle: 'UA16+ · Sci-Fi, Drama · English',
-    description: 'Denis Villeneuve’s epic trilogy reaches its breathtaking conclusion. Check your exact screen angle in 3D.',
-    posterUrl: 'https://img.youtube.com/vi/NdvqHc56lE0/maxresdefault.jpg',
+    description: DESCRIPTIONS.dune3,
+    posterUrl: POSTERS.dune3,
     language: 'English',
     category: 'Dolby',
     featured: true,
@@ -322,8 +342,8 @@ const initialVenues = [
     type: 'concert',
     eventTitle: 'Acoustic Symphony & Live Band Night',
     subtitle: 'Sat, 26 Dec · 7:00 PM · Indoor Auditorium',
-    description: 'Live acoustic concert inside Jamshedpur’s iconic 1,500-seat Tata Auditorium at XLRI. Double-click any lower-stall or balcony seat for the architectural 3D view.',
-    posterUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1000&q=80',
+    description: 'An evening of soulful acoustic melodies, string arrangements, and contemporary Indian indie rock performed live on stage.',
+    posterUrl: POSTERS.tataAudi,
     language: 'Hindi',
     category: 'Auditorium',
     featured: true,
@@ -341,8 +361,8 @@ const initialVenues = [
     type: 'concert',
     eventTitle: 'Winter Indie & Rock Festival',
     subtitle: 'Sun, 27 Dec · 6:00 PM · Open Ground',
-    description: 'Open-air live concert at Gopal Maidan in Bistupur. Standing lawn zones — open ground event with no fixed seat layout.',
-    posterUrl: 'https://images.unsplash.com/photo-1459749411175-04bf5292ceea?auto=format&fit=crop&w=1000&q=80',
+    description: 'An open-air winter music festival bringing independent rock bands, soaring vocals, and high-energy crowd anthems under the night sky.',
+    posterUrl: POSTERS.gopalMaidan,
     language: 'Hindi',
     category: 'Open Ground',
     featured: true,
@@ -362,8 +382,8 @@ const initialVenues = [
     type: 'movie',
     eventTitle: 'KING',
     subtitle: 'UA16+ · Action, Thriller · Hindi',
-    description: 'Experience KING in Dolby at INOX South City. Double-click any seat to sit inside Screen 1 in 3D with the official trailer playing.',
-    posterUrl: 'https://img.youtube.com/vi/ZwyC49bfXGA/maxresdefault.jpg',
+    description: DESCRIPTIONS.king,
+    posterUrl: POSTERS.king,
     language: 'Hindi',
     category: 'Dolby',
     featured: true,
@@ -381,8 +401,8 @@ const initialVenues = [
     type: 'movie',
     eventTitle: 'Avengers: Doomsday',
     subtitle: 'UA13+ · Sci-Fi, Action · English',
-    description: 'Watch Avengers: Doomsday on Kolkata’s giant IMAX screen with steep stadium rake and real 3D seat previews.',
-    posterUrl: 'https://img.youtube.com/vi/Wb8Tq_HD4E8/maxresdefault.jpg',
+    description: DESCRIPTIONS.doomsday,
+    posterUrl: POSTERS.doomsday,
     language: 'English',
     category: 'IMAX',
     featured: true,
@@ -400,8 +420,8 @@ const initialVenues = [
     type: 'movie',
     eventTitle: 'Ramayana',
     subtitle: 'U · 3h 15m · Epic, Mythological · Hindi',
-    description: 'The timeless epic in Dolby at INOX South City. Preview your exact screen angle in 3D before booking.',
-    posterUrl: 'https://img.youtube.com/vi/lNaSdnz2I8g/maxresdefault.jpg',
+    description: DESCRIPTIONS.ramayana,
+    posterUrl: POSTERS.ramayana,
     language: 'Hindi',
     category: 'Dolby',
     featured: true,
@@ -419,8 +439,8 @@ const initialVenues = [
     type: 'movie',
     eventTitle: 'Dune: Part Three',
     subtitle: 'UA16+ · Sci-Fi, Drama · English',
-    description: 'Filmed for IMAX. Inspect the steep stadium sightlines and giant curved screen in 3D.',
-    posterUrl: 'https://img.youtube.com/vi/NdvqHc56lE0/maxresdefault.jpg',
+    description: DESCRIPTIONS.dune3,
+    posterUrl: POSTERS.dune3,
     language: 'English',
     category: 'IMAX',
     featured: false,
@@ -438,8 +458,8 @@ const initialVenues = [
     type: 'concert',
     eventTitle: 'Ranjana ft. Anjan Dutt & Band Live',
     subtitle: 'Fri, 25 Dec · 6:30 PM · Heritage Auditorium',
-    description: 'An intimate Kolkata live concert at Kala Mandir’s teak-paneled proscenium hall. Inspect balcony columns and preview your real 3D seat view.',
-    posterUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=1000&q=80',
+    description: 'Anjan Dutt & Band return for an intimate winter night of timeless Bengali rock classics, acoustic ballads, and iconic Ranjana anthems.',
+    posterUrl: POSTERS.kalaMandir,
     language: 'Bengali',
     category: 'Auditorium',
     featured: true,
@@ -457,8 +477,8 @@ const initialVenues = [
     type: 'concert',
     eventTitle: 'Kolkata Grand Symphony & Live Orchestra',
     subtitle: 'Sat, 26 Dec · 7:00 PM · Grand Auditorium',
-    description: 'Eastern India’s largest 2,200-seat auditorium with a sweeping 24-metre stage. Preview lower stalls or the elevated Grand Balcony in 3D.',
-    posterUrl: 'https://images.unsplash.com/photo-1507838153414-b4b713384a76?auto=format&fit=crop&w=1000&q=80',
+    description: 'A grand symphonic evening featuring live orchestral ensembles, Indian classical fusion, and celebrated cinematic scores.',
+    posterUrl: POSTERS.scienceCity,
     language: 'Hindi',
     category: 'Auditorium',
     featured: true,
@@ -476,8 +496,8 @@ const initialVenues = [
     type: 'concert',
     eventTitle: 'Shreya Ghoshal — The Unstoppable Tour',
     subtitle: 'Sat, 26 Dec · 6:00 PM · Open Ground',
-    description: 'An open-air winter concert at Aquatica Ground in New Town. Standing zones — no fixed seat layout.',
-    posterUrl: 'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&w=1000&q=80',
+    description: 'Shreya Ghoshal brings The Unstoppable Tour to Kolkata for an unforgettable winter night of chart-topping hits and timeless melodies.',
+    posterUrl: POSTERS.aquatica,
     language: 'Hindi',
     category: 'Open Ground',
     featured: true,
@@ -495,8 +515,8 @@ const initialVenues = [
     type: 'concert',
     eventTitle: 'Hugel India Tour | Kolkata',
     subtitle: 'Fri, 25 Dec · 4:00 PM · Open Ground EDM',
-    description: 'Open-air electronic music festival at Eco Park. Standing zones — no seat map or 3D preview.',
-    posterUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=1000&q=80',
+    description: 'French electronic music sensation Hugel brings his signature Latin house grooves and high-energy club anthems to Kolkata.',
+    posterUrl: POSTERS.ecoPark,
     language: 'English',
     category: 'Open Ground',
     featured: true,
@@ -514,7 +534,7 @@ async function seed() {
     await mongoose.connect(process.env.MONGODB_URI);
     await Venue.deleteMany({});
     await Venue.insertMany(initialVenues);
-    console.log('MongoDB seeded with Kala Mandir, Science City, Tata Auditorium XLRI, movie theatres, and open grounds.');
+    console.log('MongoDB seeded with movie-only synopses and verified 4K posters.');
   } catch (err) {
     console.error('Seed failed:', err.message);
     process.exitCode = 1;

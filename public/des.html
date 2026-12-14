@@ -57,7 +57,7 @@
       </div>
 
       <div class="hero-poster-wrap">
-        <img id="heroPoster" class="hero-poster" src="" alt="" />
+        <img id="heroPoster" class="hero-poster" referrerpolicy="no-referrer" src="" alt="" />
       </div>
     </div>
 
@@ -180,7 +180,7 @@
               (m) => `
             <a class="poster-card" href="${getEventLink(m)}">
               <div class="poster-img-box">
-                <img class="poster-img" src="${m.posterUrl}" alt="${m.eventTitle}" loading="lazy" />
+                <img class="poster-img" referrerpolicy="no-referrer" src="${m.posterUrl}" alt="${m.eventTitle}" loading="lazy" />
                 ${m.category ? `<span class="poster-tag">${m.category}</span>` : ''}
               </div>
               <div class="poster-body">
@@ -199,7 +199,7 @@
               (c) => `
             <a class="event-card" href="${getEventLink(c)}">
               <div class="event-img-box">
-                <img class="event-img" src="${c.posterUrl}" alt="${c.eventTitle}" loading="lazy" />
+                <img class="event-img" referrerpolicy="no-referrer" src="${c.posterUrl}" alt="${c.eventTitle}" loading="lazy" />
               </div>
               <div class="event-body">
                 <span class="event-date">${c.subtitle}</span>

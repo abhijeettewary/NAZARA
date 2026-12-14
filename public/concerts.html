@@ -51,13 +51,13 @@
         <div id="heroMeta" class="hero-meta"></div>
         <p id="heroDesc" class="hero-desc"></p>
         <div class="hero-cta-row">
-          <a id="heroBookBtn" href="/booking.html" class="btn-book">Book seats</a>
+          <a id="heroBookBtn" href="/booking.html" class="btn-book">Book now</a>
           <span id="heroPrice" class="hero-price"></span>
         </div>
       </div>
 
       <div class="hero-poster-wrap">
-        <img id="heroPoster" class="hero-poster" src="" alt="" />
+        <img id="heroPoster" class="hero-poster" referrerpolicy="no-referrer" src="" alt="" />
       </div>
     </div>
 
@@ -165,7 +165,7 @@
               (c) => `
             <a class="event-card" href="${getEventLink(c)}">
               <div class="event-img-box">
-                <img class="event-img" src="${c.posterUrl}" alt="${c.eventTitle}" loading="lazy" />
+                <img class="event-img" referrerpolicy="no-referrer" src="${c.posterUrl}" alt="${c.eventTitle}" loading="lazy" />
               </div>
               <div class="event-body">
                 <span class="event-date">${c.subtitle}</span>
@@ -173,7 +173,7 @@
                 <p class="event-venue">${c.name}, ${c.city}</p>
                 <div class="event-foot">
                   <span>₹${getMinPrice(c).toLocaleString('en-IN')} onwards</span>
-                  <span class="event-cta-pill">Book seats</span>
+                  <span class="event-cta-pill">Book now</span>
                 </div>
               </div>
             </a>`

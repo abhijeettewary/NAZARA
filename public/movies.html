@@ -51,13 +51,13 @@
         <div id="heroMeta" class="hero-meta"></div>
         <p id="heroDesc" class="hero-desc"></p>
         <div class="hero-cta-row">
-          <a id="heroBookBtn" href="/showtimes.html" class="btn-book">Select theatre</a>
+          <a id="heroBookBtn" href="/showtimes.html" class="btn-book">Book now</a>
           <span id="heroPrice" class="hero-price"></span>
         </div>
       </div>
 
       <div class="hero-poster-wrap">
-        <img id="heroPoster" class="hero-poster" src="" alt="" />
+        <img id="heroPoster" class="hero-poster" referrerpolicy="no-referrer" src="" alt="" />
       </div>
     </div>
 
@@ -166,7 +166,7 @@
               (m) => `
             <a class="poster-card" href="${getEventLink(m)}">
               <div class="poster-img-box">
-                <img class="poster-img" src="${m.posterUrl}" alt="${m.eventTitle}" loading="lazy" />
+                <img class="poster-img" referrerpolicy="no-referrer" src="${m.posterUrl}" alt="${m.eventTitle}" loading="lazy" />
                 ${m.category ? `<span class="poster-tag">${m.category}</span>` : ''}
               </div>
               <div class="poster-body">
