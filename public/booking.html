@@ -24,13 +24,13 @@
           <select id="venueSelect" class="input" style="min-height: 32px; padding: 0 10px; font-size: 14px; width: auto;" aria-label="Select venue"></select>
         </div>
 
-        <div class="mode-switch" role="tablist" aria-label="Studio view mode">
+        <div id="modeSwitch" class="mode-switch" role="tablist" aria-label="Studio view mode">
           <button class="mode-btn" type="button" data-mode="standard">Standard</button>
           <button class="mode-btn is-active" type="button" data-mode="sightlines">Sightlines</button>
           <button class="mode-btn" type="button" data-mode="sound">Sound</button>
         </div>
 
-        <div class="studio-legend" aria-label="Seat key">
+        <div id="studioLegend" class="studio-legend" aria-label="Seat key">
           <span class="legend-item"><span class="legend-dot free"></span>Free</span>
           <span class="legend-item"><span class="legend-dot selected"></span>Selected (✓)</span>
           <span class="legend-item"><span class="legend-dot taken"></span>Taken (✕)</span>
@@ -39,7 +39,19 @@
 
       <canvas id="seatCanvas" aria-label="Venue seating chart"></canvas>
 
-      <div class="studio-controls" aria-label="Map zoom controls">
+      <div id="openGroundNotice" class="open-ground-notice" role="region" aria-label="Open ground notice">
+        <div class="open-ground-card">
+          <span class="open-ground-badge">Open Ground Venue</span>
+          <h2 id="openGroundTitle">It's an open ground</h2>
+          <p>
+            This event is taking place at an open ground / maidan rather than an indoor auditorium.
+            Seat map layouts and 3D seat previews are not available for open-ground standing events.
+          </p>
+          <a href="/des.html" class="btn btn-secondary" style="margin-top: 8px;">Back to Discover</a>
+        </div>
+      </div>
+
+      <div id="studioControls" class="studio-controls" aria-label="Map zoom controls">
         <button id="zoomIn" class="ctrl-btn" type="button" aria-label="Zoom in">+</button>
         <button id="zoomOut" class="ctrl-btn" type="button" aria-label="Zoom out">−</button>
         <button id="zoomReset" class="ctrl-btn" type="button" aria-label="Reset view">↺</button>
@@ -61,12 +73,12 @@
         <div id="hoverSeatPrice" class="mono inspector-price"></div>
       </div>
 
-      <div class="pov-box">
-        <canvas id="povCanvas" width="320" height="112" aria-label="Estimated view from seat"></canvas>
-        <div id="povCaption" class="pov-caption">Your view (estimate)</div>
+      <div id="povBox" class="pov-box">
+        <canvas id="povCanvas" width="320" height="128" aria-label="Architectural 2D view from seat"></canvas>
+        <div id="povCaption" class="pov-caption">Your 2D architectural view</div>
       </div>
 
-      <div class="gauges">
+      <div id="gaugesBox" class="gauges">
         <div class="gauge-row">
           <div class="gauge-meta">
             <span>Stage / Screen in frame (estimate)</span>
@@ -93,7 +105,7 @@
       </div>
 
       <div class="selected-section">
-        <h2 class="t-20">Your seats</h2>
+        <h2 id="selectionHeading" class="t-20">Your seats</h2>
         <p id="limitMsg" class="limit-msg" role="status"></p>
         <ul id="selectedList" class="selected-list">
           <li class="t-14 muted">No seats selected yet.</li>
@@ -120,7 +132,7 @@
 
       <div style="position: relative; width: 100%; height: 100%;">
         <div id="seat3dViewport" class="preview-3d-viewport"></div>
-        <div class="preview-3d-hint">Drag to look around · Estimated 3D theatre view</div>
+        <div class="preview-3d-hint">Drag to look around · Architectural 3D view</div>
       </div>
 
       <footer class="preview-3d-foot">
@@ -141,7 +153,15 @@
     const povCanvas = document.getElementById('povCanvas');
     const povCtx = povCanvas.getContext('2d');
     const povCaption = document.getElementById('povCaption');
+    const povBox = document.getElementById('povBox');
+    const gaugesBox = document.getElementById('gaugesBox');
     const venueSelect = document.getElementById('venueSelect');
+    const modeSwitch = document.getElementById('modeSwitch');
+    const studioLegend = document.getElementById('studioLegend');
+    const studioControls = document.getElementById('studioControls');
+    const openGroundNotice = document.getElementById('openGroundNotice');
+    const openGroundTitle = document.getElementById('openGroundTitle');
+    const selectionHeading = document.getElementById('selectionHeading');
     const soundLegend = document.getElementById('soundLegend');
     const soundAudioHost = document.getElementById('soundAudioHost');
     const hoverSeatCode = document.getElementById('hoverSeatCode');
@@ -170,7 +190,7 @@
     let currentMode = 'sightlines';
 
     function startSoundAudio(videoId, initialVolume = 75) {
-      if (soundIframe) return;
+      if (soundIframe || !videoId) return;
       const iframe = document.createElement('iframe');
       iframe.width = '1';
       iframe.height = '1';
@@ -198,42 +218,122 @@
       );
     }
 
-    function drawPov(seat) {
+    // Venue-specific 2D architectural perspective preview
+    function drawPov(seat, venue) {
       const w = povCanvas.width;
       const h = povCanvas.height;
       povCtx.clearRect(0, 0, w, h);
 
-      povCtx.fillStyle = '#0B0D12';
+      povCtx.fillStyle = '#090b10';
       povCtx.fillRect(0, 0, w, h);
 
-      const stageW = w * 0.72;
-      const stageH = h * 0.46;
-      const stageX = (w - stageW) / 2;
-      const stageY = (h - stageH) / 2 - 4;
-
-      if (!seat) {
-        povCtx.strokeStyle = 'rgba(232, 233, 242, 0.2)';
-        povCtx.strokeRect(stageX, stageY, stageW, stageH);
+      if (!seat || !venue) {
+        povCtx.strokeStyle = 'rgba(232, 233, 242, 0.16)';
+        povCtx.strokeRect(44, 24, w - 88, h - 48);
         povCaption.textContent = 'Hover a seat · Double-click for 3D view';
         return;
       }
 
-      povCtx.fillStyle = '#FFB627';
+      const style = venue.interiorTheme?.style || 'inox-gold';
+      const isMovie = venue.type === 'movie';
+      const isBalcony = /balcony|upper/i.test(seat.tier || '');
+
+      // Perspective scale based on row distance & lateral seat offset
+      const distNorm = Math.min(1, Math.max(0.15, (seat.y - venue.stage.y) / venue.heightMetres));
+      const lateralShift = ((venue.widthMetres / 2 - seat.x) / (venue.widthMetres / 2)) * 28;
+      const frameW = w * (0.76 - distNorm * 0.24);
+      const frameH = h * (0.58 - distNorm * 0.16);
+      const frameX = (w - frameW) / 2 + lateralShift;
+      const frameY = isBalcony ? h * 0.32 : (h - frameH) / 2 - 4;
+
+      // Side perspective acoustic walls matching the specific hall
+      const wallCol = venue.interiorTheme?.wallColor || '#1b1d28';
+      povCtx.fillStyle = wallCol;
+      povCtx.globalAlpha = 0.32;
       povCtx.beginPath();
-      povCtx.roundRect(stageX, stageY, stageW, stageH, 4);
+      povCtx.moveTo(0, 0);
+      povCtx.lineTo(frameX - 10, frameY - 6);
+      povCtx.lineTo(frameX - 10, frameY + frameH + 10);
+      povCtx.lineTo(0, h);
+      povCtx.closePath();
       povCtx.fill();
 
+      povCtx.beginPath();
+      povCtx.moveTo(w, 0);
+      povCtx.lineTo(frameX + frameW + 10, frameY - 6);
+      povCtx.lineTo(frameX + frameW + 10, frameY + frameH + 10);
+      povCtx.lineTo(w, h);
+      povCtx.closePath();
+      povCtx.fill();
+      povCtx.globalAlpha = 1;
+
+      if (isMovie) {
+        // Illuminated curved cinema screen
+        const scrGrad = povCtx.createRadialGradient(
+          frameX + frameW / 2,
+          frameY + frameH / 2,
+          8,
+          frameX + frameW / 2,
+          frameY + frameH / 2,
+          frameW * 0.65
+        );
+        scrGrad.addColorStop(0, '#f4ebd8');
+        scrGrad.addColorStop(1, '#9ca3b8');
+        povCtx.fillStyle = scrGrad;
+        povCtx.fillRect(frameX, frameY, frameW, frameH);
+        povCtx.strokeStyle = '#050609';
+        povCtx.lineWidth = 3;
+        povCtx.strokeRect(frameX, frameY, frameW, frameH);
+      } else {
+        // Proscenium auditorium backdrop + overhead lighting wash
+        const bgGrad = povCtx.createRadialGradient(
+          frameX + frameW / 2,
+          frameY + frameH * 0.7,
+          6,
+          frameX + frameW / 2,
+          frameY + frameH * 0.5,
+          frameW * 0.6
+        );
+        bgGrad.addColorStop(0, style === 'science-city-grand' ? '#3d5278' : '#735843');
+        bgGrad.addColorStop(1, '#121014');
+        povCtx.fillStyle = bgGrad;
+        povCtx.fillRect(frameX, frameY, frameW, frameH);
+
+        // Hardwood stage deck apron
+        povCtx.fillStyle = '#473122';
+        povCtx.fillRect(frameX - 6, frameY + frameH - 7, frameW + 12, 9);
+
+        // Velvet proscenium curtains & valance
+        povCtx.fillStyle = style === 'science-city-grand' ? '#1c2b4f' : '#6e0d1c';
+        povCtx.fillRect(frameX - 6, frameY - 4, 14, frameH + 4);
+        povCtx.fillRect(frameX + frameW - 8, frameY - 4, 14, frameH + 4);
+        povCtx.fillRect(frameX - 6, frameY - 4, frameW + 12, 10);
+
+        // Gold valance trim
+        povCtx.fillStyle = '#d9b15f';
+        povCtx.fillRect(frameX - 6, frameY + 5, frameW + 12, 2);
+      }
+
+      // Real geometric pillar occlusion shadows from 25-ray sightline math
       const rays = seat.sightline.rays;
-      const sliceW = stageW / rays.length;
-      povCtx.fillStyle = '#1E2334';
+      const sliceW = frameW / rays.length;
+      povCtx.fillStyle = '#18141a';
       rays.forEach((r, idx) => {
         if (r.blocked) {
-          const rx = stageX + idx * sliceW;
-          povCtx.fillRect(rx - 1, 6, sliceW + 2, h - 12);
+          const rx = frameX + idx * sliceW;
+          povCtx.fillRect(rx - 1, 0, sliceW + 2, h);
         }
       });
 
-      povCaption.textContent = `Your view from ${seat.id} (estimate)`;
+      // Balcony parapet silhouette when hovering an Upper Balcony seat
+      if (isBalcony && !isMovie) {
+        povCtx.fillStyle = '#261b18';
+        povCtx.fillRect(0, h - 16, w, 16);
+        povCtx.fillStyle = '#c8a355';
+        povCtx.fillRect(0, h - 18, w, 2);
+      }
+
+      povCaption.textContent = `${seat.id} · ${isBalcony ? 'Balcony overlook' : venue.name.split('—')[0].trim()}`;
     }
 
     function updateGauges(seat) {
@@ -266,8 +366,79 @@
       neckBar.className = neckAngleDeg > 35 ? 'gauge-fill is-neutral' : 'gauge-fill';
     }
 
+    function setupOpenGroundMode(venue) {
+      canvas.style.display = 'none';
+      modeSwitch.style.display = 'none';
+      studioLegend.style.display = 'none';
+      studioControls.style.display = 'none';
+      povBox.style.display = 'none';
+      gaugesBox.style.display = 'none';
+
+      openGroundTitle.textContent = `${venue.name} — Open Ground`;
+      openGroundNotice.classList.add('is-visible');
+
+      hoverSeatCode.textContent = 'Open Ground';
+      hoverSeatTier.textContent = `${venue.eventTitle} · Standing zones`;
+      hoverSeatPrice.textContent = '';
+      selectionHeading.textContent = 'Standing Passes';
+
+      const counts = {};
+      (venue.tiers || []).forEach((t) => {
+        counts[t.name] = 0;
+      });
+
+      function renderPasses() {
+        selectedList.innerHTML = (venue.tiers || [])
+          .map(
+            (t) => `
+            <li class="selected-item">
+              <div>
+                <div style="font-weight: 600;">${t.name}</div>
+                <div class="mono t-14 muted">₹${t.price.toLocaleString('en-IN')}</div>
+              </div>
+              <div class="pass-qty-controls">
+                <button class="pass-qty-btn" type="button" data-tier="${t.name}" data-delta="-1">−</button>
+                <span class="mono">${counts[t.name]}</span>
+                <button class="pass-qty-btn" type="button" data-tier="${t.name}" data-delta="1">+</button>
+              </div>
+            </li>`
+          )
+          .join('');
+
+        const totalQty = Object.values(counts).reduce((a, b) => a + b, 0);
+        const totalAmt = (venue.tiers || []).reduce(
+          (sum, t) => sum + t.price * (counts[t.name] || 0),
+          0
+        );
+
+        payBtn.disabled = totalQty === 0;
+        payBtn.textContent =
+          totalQty > 0
+            ? `Pay ₹${totalAmt.toLocaleString('en-IN')} (${totalQty} ${totalQty === 1 ? 'pass' : 'passes'})`
+            : 'Choose passes';
+      }
+
+      selectedList.addEventListener('click', (e) => {
+        const btn = e.target.closest('.pass-qty-btn');
+        if (!btn) return;
+        const tier = btn.dataset.tier;
+        const delta = Number(btn.dataset.delta);
+        const totalQty = Object.values(counts).reduce((a, b) => a + b, 0);
+
+        if (delta > 0 && totalQty >= 8) {
+          limitMsg.textContent = 'Maximum 8 passes per booking.';
+          return;
+        }
+        limitMsg.textContent = '';
+        counts[tier] = Math.max(0, (counts[tier] || 0) + delta);
+        renderPasses();
+      });
+
+      renderPasses();
+    }
+
     async function init() {
-      drawPov(null);
+      drawPov(null, null);
       const res = await fetch('/api/venues');
       const venues = await res.json();
       if (!venues.length) return;
@@ -279,12 +450,10 @@
         venues.find((v) => v.type === 'movie') ||
         venues[0];
 
-      const videoId = venue.trailerYoutubeId || 'BPZkZpGMpXA';
-
       venueSelect.innerHTML = venues
         .map(
           (v) =>
-            `<option value="${v.slug}" ${v.slug === venue.slug ? 'selected' : ''}>${v.name} (${v.type})</option>`
+            `<option value="${v.slug}" ${v.slug === venue.slug ? 'selected' : ''}>${v.name} (${v.isOpenGround ? 'Open Ground' : v.type})</option>`
         )
         .join('');
 
@@ -292,6 +461,15 @@
         stopSoundAudio();
         window.location.search = `?venue=${encodeURIComponent(venueSelect.value)}`;
       });
+
+      const isOpenGround = Boolean(venue.isOpenGround || /maidan|open ground|aquatica ground/i.test(venue.name));
+      if (isOpenGround) {
+        setupOpenGroundMode(venue);
+        return;
+      }
+
+      const isMovie = venue.type === 'movie';
+      const videoId = isMovie ? (venue.trailerYoutubeId || 'ZwyC49bfXGA') : '';
 
       const preview3d = new Seat3DPreview(seat3dViewport);
       let active3dSeat = null;
@@ -302,17 +480,17 @@
             hoverSeatCode.textContent = '—';
             hoverSeatTier.textContent = 'Hover a seat · Double-click for 3D view';
             hoverSeatPrice.textContent = '';
-            drawPov(null);
+            drawPov(null, venue);
             updateGauges(null);
             return;
           }
           hoverSeatCode.textContent = seat.id;
           hoverSeatTier.textContent = seat.taken ? `${seat.tier} · Taken` : seat.tier;
           hoverSeatPrice.textContent = `₹${seat.price.toLocaleString('en-IN')}`;
-          drawPov(seat);
+          drawPov(seat, venue);
           updateGauges(seat);
 
-          if (currentMode === 'sound') {
+          if (currentMode === 'sound' && isMovie) {
             setSoundVolume(seat.acoustics.score);
           }
         },
@@ -377,7 +555,7 @@
 
           const isSound = currentMode === 'sound';
           soundLegend.classList.toggle('is-visible', isSound);
-          if (isSound) {
+          if (isSound && isMovie && videoId) {
             startSoundAudio(videoId, 80);
           } else {
             stopSoundAudio();

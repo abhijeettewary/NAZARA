@@ -24,12 +24,26 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// MUST stay above /api/venues/:slug
+app.get('/api/venues/cities', async (req, res) => {
+  try {
+    const cities = await Venue.distinct('city');
+    res.json(cities.sort());
+  } catch (err) {
+    res.status(500).json({ error: 'Could not fetch cities from MongoDB.' });
+  }
+});
+
 app.get('/api/venues', async (req, res) => {
   try {
     const filter = {};
-    if (req.query.type) filter.type = req.query.type;
-    if (req.query.city) filter.city = req.query.city;
-    const venues = await Venue.find(filter).lean();
+    if (req.query.type) {
+      filter.type = req.query.type.trim().toLowerCase();
+    }
+    if (req.query.city) {
+      filter.city = new RegExp(`^${req.query.city.trim()}$`, 'i');
+    }
+    const venues = await Venue.find(filter).sort({ featured: -1, createdAt: -1 }).lean();
     res.json(venues);
   } catch (err) {
     res.status(500).json({ error: 'Could not fetch venues from MongoDB.' });

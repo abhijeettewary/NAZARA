@@ -3,259 +3,232 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NAZARA — Design system check</title>
-  <link rel="stylesheet" href="/css/style.css" />
-  <style>
-    .ds-header {
-      padding: var(--s-40) 0 var(--s-24);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: var(--s-16);
-      border-bottom: 1px solid var(--line-lit);
-    }
-
-    body.lights-down .ds-header {
-      border-bottom-color: var(--line-dark);
-    }
-
-    .ds-section {
-      padding: var(--s-40) 0;
-    }
-
-    .ds-section > h2 {
-      margin-bottom: var(--s-24);
-    }
-
-    .swatch-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-      gap: var(--s-16);
-    }
-
-    .swatch {
-      border: 1px solid var(--line-lit);
-      border-radius: var(--r-btn);
-      overflow: hidden;
-      background: var(--surface);
-      color: var(--ink);
-    }
-
-    body.lights-down .swatch {
-      border-color: var(--line-dark);
-      background: var(--booth);
-      color: var(--text-dark);
-    }
-
-    .swatch-chip {
-      height: 72px;
-      width: 100%;
-    }
-
-    .swatch-meta {
-      padding: var(--s-12);
-      display: flex;
-      flex-direction: column;
-      gap: var(--s-4);
-    }
-
-    .type-stack {
-      display: flex;
-      flex-direction: column;
-      gap: var(--s-16);
-    }
-
-    .type-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: var(--s-16);
-      padding-bottom: var(--s-12);
-      border-bottom: 1px solid var(--line-lit);
-    }
-
-    body.lights-down .type-row {
-      border-bottom-color: var(--line-dark);
-    }
-
-    .type-tag {
-      width: 80px;
-      flex-shrink: 0;
-    }
-
-    .controls-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--s-12);
-      align-items: center;
-    }
-
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: var(--s-24);
-      max-width: 720px;
-    }
-
-    .stub-demo {
-      max-width: 680px;
-      margin-bottom: var(--s-24);
-    }
-
-    .seat-code {
-      color: var(--light);
-      font-size: var(--t-25);
-    }
-  </style>
+  <title>NAZARA — Discover Movies & Live Concerts</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/discover.css" />
 </head>
-<body>
-  <div class="container">
-    <header class="ds-header">
+<body class="discover-page">
+  <header class="disc-header">
+    <div class="disc-nav-top">
+      <div class="disc-nav-left">
+        <a href="/des.html" class="disc-brand">NAZARA</a>
+        <button id="locationBtn" class="disc-location-btn" type="button" aria-label="Change city">
+          <span id="locCityLabel" class="disc-loc-city">Select city</span>
+          <span class="disc-loc-sub">Change location ▾</span>
+        </button>
+      </div>
+
+      <div class="disc-search-wrap">
+        <span class="disc-search-icon" aria-hidden="true">⌕</span>
+        <input id="searchInput" class="disc-search-input" type="search" placeholder="Search for movies, concerts, venues…" aria-label="Search" />
+      </div>
+
+      <div class="disc-nav-right">
+        <a href="/" id="authAction" class="disc-auth-btn">Login / Sign up</a>
+      </div>
+    </div>
+
+    <nav class="disc-subnav" aria-label="Main sections">
+      <a href="/des.html" class="subnav-link is-active">For you</a>
+      <a href="/movies.html" class="subnav-link">Movies</a>
+      <a href="/concerts.html" class="subnav-link">Concerts & Events</a>
+    </nav>
+  </header>
+
+  <section id="heroCarousel" class="hero-carousel" aria-label="Featured shows" style="display: none;">
+    <div id="heroBackdrop" class="hero-backdrop"></div>
+    <div class="hero-overlay"></div>
+
+    <button id="heroPrev" class="hero-arrow prev" type="button" aria-label="Previous slide">‹</button>
+    <button id="heroNext" class="hero-arrow next" type="button" aria-label="Next slide">›</button>
+
+    <div class="hero-inner">
       <div>
-        <h1 class="t-39">NAZARA design system</h1>
-        <p class="muted t-16" style="margin: var(--s-8) 0 0;">Phase 1 verification — colours, type scale, controls, and ticket stub.</p>
+        <span id="heroBadge" class="hero-badge">Featured</span>
+        <h1 id="heroTitle" class="hero-title"></h1>
+        <div id="heroMeta" class="hero-meta"></div>
+        <p id="heroDesc" class="hero-desc"></p>
+        <div class="hero-cta-row">
+          <a id="heroBookBtn" href="/booking.html" class="btn-book">Book now</a>
+          <span id="heroPrice" class="hero-price"></span>
+        </div>
       </div>
-      <button id="lightsToggle" class="btn btn-secondary" type="button">Dim house lights</button>
-    </header>
 
-    <section class="ds-section">
-      <h2 class="t-25">Palette</h2>
-      <div class="swatch-grid">
-        <div class="swatch">
-          <div class="swatch-chip" style="background: var(--paper);"></div>
-          <div class="swatch-meta"><strong>Programme</strong><span class="mono t-14 muted">#EEF0F4</span></div>
-        </div>
-        <div class="swatch">
-          <div class="swatch-chip" style="background: var(--ink);"></div>
-          <div class="swatch-meta"><strong>Ink</strong><span class="mono t-14 muted">#17183B</span></div>
-        </div>
-        <div class="swatch">
-          <div class="swatch-chip" style="background: var(--curtain);"></div>
-          <div class="swatch-meta"><strong>Curtain</strong><span class="mono t-14 muted">#9E1B42</span></div>
-        </div>
-        <div class="swatch">
-          <div class="swatch-chip" style="background: var(--light);"></div>
-          <div class="swatch-meta"><strong>Stage light</strong><span class="mono t-14 muted">#FFB627</span></div>
-        </div>
-        <div class="swatch">
-          <div class="swatch-chip" style="background: var(--black);"></div>
-          <div class="swatch-meta"><strong>Blackout</strong><span class="mono t-14 muted">#0B0D12</span></div>
-        </div>
-        <div class="swatch">
-          <div class="swatch-chip" style="background: var(--booth);"></div>
-          <div class="swatch-meta"><strong>Booth</strong><span class="mono t-14 muted">#131722</span></div>
-        </div>
-        <div class="swatch">
-          <div class="swatch-chip" style="background: var(--clear);"></div>
-          <div class="swatch-meta"><strong>Clear</strong><span class="mono t-14 muted">#2FA871</span></div>
-        </div>
+      <div class="hero-poster-wrap">
+        <img id="heroPoster" class="hero-poster" src="" alt="" />
       </div>
+    </div>
+
+    <div id="heroDots" class="hero-dots" role="tablist"></div>
+  </section>
+
+  <main class="disc-main">
+    <section aria-label="Movies">
+      <div class="section-head">
+        <h2 id="moviesHeading" class="section-title">Movies</h2>
+        <a href="/movies.html" class="section-link">See all movies →</a>
+      </div>
+      <div id="moviesGrid" class="poster-grid"></div>
     </section>
 
-    <hr class="rule" />
-
-    <section class="ds-section">
-      <h2 class="t-25">Type scale</h2>
-      <div class="type-stack">
-        <div class="type-row">
-          <span class="type-tag mono t-14 muted">61px</span>
-          <span class="display t-61">Monsoon Static, live</span>
-        </div>
-        <div class="type-row">
-          <span class="type-tag mono t-14 muted">39px</span>
-          <span class="display t-39">Find your seat</span>
-        </div>
-        <div class="type-row">
-          <span class="type-tag mono t-14 muted">31px</span>
-          <span class="display t-31">Movies in Kolkata</span>
-        </div>
-        <div class="type-row">
-          <span class="type-tag mono t-14 muted">25px</span>
-          <span class="display t-25">Harbour Arena</span>
-        </div>
-        <div class="type-row">
-          <span class="type-tag mono t-14 muted">20px</span>
-          <span class="t-20">See row F before you pay for row F.</span>
-        </div>
-        <div class="type-row">
-          <span class="type-tag mono t-14 muted">16px</span>
-          <span class="t-16">Body copy in Figtree 400. Sentence case everywhere.</span>
-        </div>
-        <div class="type-row">
-          <span class="type-tag mono t-14 muted">14px</span>
-          <span class="mono t-14">F-14 · ₹1,500 · 100% stage visible (estimate)</span>
-        </div>
+    <section aria-label="Concerts">
+      <div class="section-head">
+        <h2 id="concertsHeading" class="section-title">Concerts & Events</h2>
+        <a href="/concerts.html" class="section-link">See all concerts →</a>
       </div>
+      <div id="concertsGrid" class="event-grid"></div>
     </section>
 
-    <hr class="rule" />
-
-    <section class="ds-section">
-      <h2 class="t-25">Buttons and inputs</h2>
-      <div class="controls-row" style="margin-bottom: var(--s-24);">
-        <button class="btn btn-primary" type="button">Choose seats</button>
-        <button class="btn btn-primary" type="button">Add F-14</button>
-        <button class="btn btn-primary" type="button">Pay ₹3,000</button>
-        <button class="btn btn-secondary" type="button">Continue as guest</button>
-        <button class="btn btn-primary" type="button" disabled>Seat taken</button>
+    <section class="feature-strip" aria-label="Why book with NAZARA">
+      <div class="feature-box">
+        <h3>3D First-Person Seat View</h3>
+        <p>Double-click any seat inside the studio to sit inside the theatre at eye level and drag to look around.</p>
       </div>
-
-      <div class="form-grid" style="margin-bottom: var(--s-24);">
-        <div class="field">
-          <label class="field-label" for="demoEmail">Email</label>
-          <input class="input" id="demoEmail" type="email" placeholder="you@example.com" />
-        </div>
-        <div class="field">
-          <label class="field-label" for="demoError">Seat selection error example</label>
-          <input class="input is-error" id="demoError" type="text" value="F-14" aria-invalid="true" />
-          <p class="field-error">That seat was just taken. Pick another in row F.</p>
-        </div>
+      <div class="feature-box">
+        <h3>25-Ray Sightline Math</h3>
+        <p>Every pillar casts a real geometric shadow so you see the exact stage percentage in frame before paying.</p>
       </div>
-
-      <div class="demo-banner" style="max-width: 480px;">
-        Demo only. No money is taken.
+      <div class="feature-box">
+        <h3>Live Seat-by-Seat Sound</h3>
+        <p>Switch to Sound Mode to inspect the acoustic heatmap and hear how volume shifts across rows.</p>
       </div>
     </section>
+  </main>
 
-    <hr class="rule" />
+  <dialog id="locationModal" class="loc-dialog" aria-label="Select your city">
+    <div class="loc-head">
+      <h2>Choose your city</h2>
+      <button id="closeLocBtn" class="loc-close" type="button" aria-label="Close">✕</button>
+    </div>
+    <p style="margin: 0; font-size: 0.9rem; color: var(--ink-muted);">
+      Shows, theatres, and live concerts are loaded directly for your selected city.
+    </p>
+    <button id="detectLocBtn" class="loc-detect-btn" type="button">Use my current location</button>
+    <p id="locStatus" class="loc-status" role="status"></p>
+    <div id="cityList" class="city-grid"></div>
+  </dialog>
 
-    <section class="ds-section">
-      <h2 class="t-25">Ticket stub (notched)</h2>
-
-      <article class="stub stub-demo">
-        <div class="stub-main">
-          <h3 class="t-31" style="margin-bottom: var(--s-8);">Paper Moon</h3>
-          <p class="t-14" style="margin: 0 0 var(--s-16); color: var(--text-dark-muted);">Regal Screen 2 · Sun 13 Dec, 18:00</p>
-          <div class="mono seat-code" style="margin-bottom: var(--s-16);">F-14 &nbsp; F-15</div>
-          <p class="t-14" style="margin: 0;">Full view (estimate) · Gold sound zone (estimate)</p>
-        </div>
-        <div class="stub-side">
-          <span class="mono t-14" style="color: var(--text-dark-muted);">Booking code</span>
-          <span class="mono t-20">NZ-4821</span>
-          <span class="mono t-14" style="color: var(--clear);">Confirmed</span>
-        </div>
-      </article>
-
-      <article class="stub stub-light stub-demo">
-        <div class="stub-main">
-          <span class="mono t-14 muted">Sat 19 Dec</span>
-          <h3 class="t-25" style="margin: var(--s-4) 0;">Monsoon Static, live</h3>
-          <p class="t-14 muted" style="margin: 0;">Harbour Arena · Kolkata</p>
-        </div>
-        <div class="stub-side">
-          <span class="mono t-14 muted">From ₹800</span>
-          <button class="btn btn-primary" type="button">Choose seats</button>
-        </div>
-      </article>
-    </section>
-  </div>
+  <footer class="disc-footer">
+    <div class="footer-inner">
+      <div>
+        <div class="footer-brand">NAZARA</div>
+        <p style="margin: 0; font-size: 0.88rem; color: #9ba1b4; line-height: 1.6;">
+          See your seat before you pay. Built with real room geometry, 3D cinema previews, and live acoustic mapping.
+        </p>
+      </div>
+      <div class="footer-col">
+        <h4>Explore</h4>
+        <a href="/des.html">For you</a>
+        <a href="/movies.html">Movies</a>
+        <a href="/concerts.html">Concerts & Events</a>
+      </div>
+      <div class="footer-col">
+        <h4>Account</h4>
+        <a href="/">Sign in / Create account</a>
+      </div>
+      <div class="footer-col">
+        <h4>Studio</h4>
+        <a href="/booking.html">Open Seat Studio</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 NAZARA. All rights reserved.</span>
+      <span>Made by <strong style="color: #e8e9f2;">Abhijeet Tewary</strong></span>
+    </div>
+  </footer>
 
   <script type="module">
-    const toggle = document.getElementById('lightsToggle');
-    toggle.addEventListener('click', () => {
-      const isDark = document.body.classList.toggle('lights-down');
-      toggle.textContent = isDark ? 'Bring house lights up' : 'Dim house lights';
+    import {
+      initHeaderAuth,
+      initLocationSystem,
+      fetchVenuesByCity,
+      getMinPrice,
+      getEventLink,
+      uniqueByEvent,
+      createHeroCarousel
+    } from '/js/discoverCommon.js';
+
+    initHeaderAuth();
+    const carousel = createHeroCarousel();
+
+    const searchInput = document.getElementById('searchInput');
+    const moviesHeading = document.getElementById('moviesHeading');
+    const concertsHeading = document.getElementById('concertsHeading');
+    const moviesGrid = document.getElementById('moviesGrid');
+    const concertsGrid = document.getElementById('concertsGrid');
+
+    let cityVenues = [];
+
+    function renderLists() {
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = uniqueByEvent(cityVenues).filter(
+        (v) =>
+          !q ||
+          v.eventTitle.toLowerCase().includes(q) ||
+          v.name.toLowerCase().includes(q) ||
+          (v.subtitle || '').toLowerCase().includes(q)
+      );
+
+      const movies = filtered.filter((v) => v.type === 'movie');
+      const concerts = filtered.filter((v) => v.type !== 'movie');
+
+      moviesGrid.innerHTML = movies.length
+        ? movies
+            .map(
+              (m) => `
+            <a class="poster-card" href="${getEventLink(m)}">
+              <div class="poster-img-box">
+                <img class="poster-img" src="${m.posterUrl}" alt="${m.eventTitle}" loading="lazy" />
+                ${m.category ? `<span class="poster-tag">${m.category}</span>` : ''}
+              </div>
+              <div class="poster-body">
+                <h3 class="poster-title">${m.eventTitle}</h3>
+                <p class="poster-sub">${m.subtitle}</p>
+                <p class="poster-sub">${m.venueCount > 1 ? `${m.venueCount} theatres` : m.name} · ₹${getMinPrice(m)}</p>
+              </div>
+            </a>`
+            )
+            .join('')
+        : '<div class="empty-box">No matching movies in this city.</div>';
+
+      concertsGrid.innerHTML = concerts.length
+        ? concerts
+            .map(
+              (c) => `
+            <a class="event-card" href="${getEventLink(c)}">
+              <div class="event-img-box">
+                <img class="event-img" src="${c.posterUrl}" alt="${c.eventTitle}" loading="lazy" />
+              </div>
+              <div class="event-body">
+                <span class="event-date">${c.subtitle}</span>
+                <h3 class="event-title">${c.eventTitle}</h3>
+                <p class="event-venue">${c.name}, ${c.city}</p>
+                <div class="event-foot">
+                  <span>₹${getMinPrice(c).toLocaleString('en-IN')} onwards</span>
+                  <span class="event-cta-pill">Book seats</span>
+                </div>
+              </div>
+            </a>`
+            )
+            .join('')
+        : '<div class="empty-box">No matching concerts or events in this city.</div>';
+    }
+
+    searchInput.addEventListener('input', renderLists);
+
+    initLocationSystem(async (city) => {
+      moviesHeading.textContent = `Movies in ${city}`;
+      concertsHeading.textContent = `Concerts & Events in ${city}`;
+      moviesGrid.innerHTML = '<div class="empty-box">Loading movies…</div>';
+      concertsGrid.innerHTML = '<div class="empty-box">Loading concerts…</div>';
+
+      cityVenues = await fetchVenuesByCity(city);
+      const unique = uniqueByEvent(cityVenues);
+      const featured = unique.filter((v) => v.featured);
+      carousel.setSlides(featured.length ? featured : unique.slice(0, 4));
+      renderLists();
     });
   </script>
 </body>

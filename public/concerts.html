@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NAZARA — Concerts & Events</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/discover.css" />
+</head>
+<body class="discover-page">
+  <header class="disc-header">
+    <div class="disc-nav-top">
+      <div class="disc-nav-left">
+        <a href="/des.html" class="disc-brand">NAZARA</a>
+        <button id="locationBtn" class="disc-location-btn" type="button" aria-label="Change city">
+          <span id="locCityLabel" class="disc-loc-city">Select city</span>
+          <span class="disc-loc-sub">Change location ▾</span>
+        </button>
+      </div>
+
+      <div class="disc-search-wrap">
+        <span class="disc-search-icon" aria-hidden="true">⌕</span>
+        <input id="searchInput" class="disc-search-input" type="search" placeholder="Search concerts, artists, arenas…" aria-label="Search concerts" />
+      </div>
+
+      <div class="disc-nav-right">
+        <a href="/" id="authAction" class="disc-auth-btn">Login / Sign up</a>
+      </div>
+    </div>
+
+    <nav class="disc-subnav" aria-label="Main sections">
+      <a href="/des.html" class="subnav-link">For you</a>
+      <a href="/movies.html" class="subnav-link">Movies</a>
+      <a href="/concerts.html" class="subnav-link is-active">Concerts & Events</a>
+    </nav>
+  </header>
+
+  <section id="heroCarousel" class="hero-carousel" aria-label="Featured concerts" style="display: none;">
+    <div id="heroBackdrop" class="hero-backdrop"></div>
+    <div class="hero-overlay"></div>
+
+    <button id="heroPrev" class="hero-arrow prev" type="button" aria-label="Previous slide">‹</button>
+    <button id="heroNext" class="hero-arrow next" type="button" aria-label="Next slide">›</button>
+
+    <div class="hero-inner">
+      <div>
+        <span id="heroBadge" class="hero-badge">Featured Concert</span>
+        <h2 id="heroTitle" class="hero-title"></h2>
+        <div id="heroMeta" class="hero-meta"></div>
+        <p id="heroDesc" class="hero-desc"></p>
+        <div class="hero-cta-row">
+          <a id="heroBookBtn" href="/booking.html" class="btn-book">Book seats</a>
+          <span id="heroPrice" class="hero-price"></span>
+        </div>
+      </div>
+
+      <div class="hero-poster-wrap">
+        <img id="heroPoster" class="hero-poster" src="" alt="" />
+      </div>
+    </div>
+
+    <div id="heroDots" class="hero-dots" role="tablist"></div>
+  </section>
+
+  <main class="disc-main">
+    <section aria-label="All concerts and events">
+      <div class="section-head">
+        <h1 id="pageHeading" class="section-title">Concerts & Events</h1>
+      </div>
+      <div id="catChips" class="chip-row"></div>
+      <div id="concertsGrid" class="event-grid"></div>
+    </section>
+  </main>
+
+  <dialog id="locationModal" class="loc-dialog" aria-label="Select your city">
+    <div class="loc-head">
+      <h2>Choose your city</h2>
+      <button id="closeLocBtn" class="loc-close" type="button" aria-label="Close">✕</button>
+    </div>
+    <p style="margin: 0; font-size: 0.9rem; color: var(--ink-muted);">
+      Pick a city to see live concerts and events near you.
+    </p>
+    <button id="detectLocBtn" class="loc-detect-btn" type="button">Use my current location</button>
+    <p id="locStatus" class="loc-status" role="status"></p>
+    <div id="cityList" class="city-grid"></div>
+  </dialog>
+
+  <footer class="disc-footer">
+    <div class="footer-inner">
+      <div>
+        <div class="footer-brand">NAZARA</div>
+        <p style="margin: 0; font-size: 0.88rem; color: #9ba1b4; line-height: 1.6;">
+          See your seat before you pay. Built with real room geometry, 3D cinema previews, and live acoustic mapping.
+        </p>
+      </div>
+      <div class="footer-col">
+        <h4>Explore</h4>
+        <a href="/des.html">For you</a>
+        <a href="/movies.html">Movies</a>
+        <a href="/concerts.html">Concerts & Events</a>
+      </div>
+      <div class="footer-col">
+        <h4>Account</h4>
+        <a href="/">Sign in / Create account</a>
+      </div>
+      <div class="footer-col">
+        <h4>Studio</h4>
+        <a href="/booking.html">Open Seat Studio</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 NAZARA. All rights reserved.</span>
+      <span>Made by <strong style="color: #e8e9f2;">Abhijeet Tewary</strong></span>
+    </div>
+  </footer>
+
+  <script type="module">
+    import {
+      initHeaderAuth,
+      initLocationSystem,
+      fetchVenuesByCity,
+      getMinPrice,
+      getEventLink,
+      uniqueByEvent,
+      createHeroCarousel
+    } from '/js/discoverCommon.js';
+
+    initHeaderAuth();
+    const carousel = createHeroCarousel();
+
+    const pageHeading = document.getElementById('pageHeading');
+    const catChips = document.getElementById('catChips');
+    const concertsGrid = document.getElementById('concertsGrid');
+    const searchInput = document.getElementById('searchInput');
+
+    let allConcerts = [];
+    let selectedCat = 'All';
+
+    function renderChips() {
+      const cats = ['All', ...new Set(allConcerts.map((c) => c.category).filter(Boolean))];
+      catChips.innerHTML = cats
+        .map(
+          (c) => `<button type="button" class="filter-chip ${c === selectedCat ? 'is-active' : ''}" data-cat="${c}">${c}</button>`
+        )
+        .join('');
+    }
+
+    function renderConcerts() {
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = allConcerts.filter((c) => {
+        const matchCat = selectedCat === 'All' || c.category === selectedCat;
+        const matchQ =
+          !q ||
+          c.eventTitle.toLowerCase().includes(q) ||
+          c.name.toLowerCase().includes(q) ||
+          (c.subtitle || '').toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      concertsGrid.innerHTML = filtered.length
+        ? filtered
+            .map(
+              (c) => `
+            <a class="event-card" href="${getEventLink(c)}">
+              <div class="event-img-box">
+                <img class="event-img" src="${c.posterUrl}" alt="${c.eventTitle}" loading="lazy" />
+              </div>
+              <div class="event-body">
+                <span class="event-date">${c.subtitle}</span>
+                <h3 class="event-title">${c.eventTitle}</h3>
+                <p class="event-venue">${c.name}, ${c.city}</p>
+                <div class="event-foot">
+                  <span>₹${getMinPrice(c).toLocaleString('en-IN')} onwards</span>
+                  <span class="event-cta-pill">Book seats</span>
+                </div>
+              </div>
+            </a>`
+            )
+            .join('')
+        : '<div class="empty-box">No concerts or events found for this filter.</div>';
+    }
+
+    catChips.addEventListener('click', (e) => {
+      const btn = e.target.closest('.filter-chip');
+      if (btn) {
+        selectedCat = btn.dataset.cat;
+        renderChips();
+        renderConcerts();
+      }
+    });
+
+    searchInput.addEventListener('input', renderConcerts);
+
+    initLocationSystem(async (city) => {
+      pageHeading.textContent = `Concerts & Events in ${city}`;
+      selectedCat = 'All';
+      concertsGrid.innerHTML = '<div class="empty-box">Loading concerts…</div>';
+
+      allConcerts = await fetchVenuesByCity(city, 'concert');
+      const uniqueConcerts = uniqueByEvent(allConcerts);
+      const featured = uniqueConcerts.filter((c) => c.featured);
+      carousel.setSlides(featured.length ? featured : uniqueConcerts.slice(0, 4));
+      renderChips();
+      renderConcerts();
+    });
+  </script>
+</body>
+</html>

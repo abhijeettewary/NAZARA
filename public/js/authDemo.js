@@ -198,7 +198,7 @@ export class AuthCinemaPan {
     canvas.height = 1024;
     const ctx = canvas.getContext('2d');
 
-    // Illuminated cinema projection screen surface (clearly distinct from the dark walls)
+    // Illuminated cinema projection screen surface
     const bg = ctx.createRadialGradient(1024, 512, 120, 1024, 512, 1220);
     bg.addColorStop(0, '#2e2b26');
     bg.addColorStop(0.65, '#1e1f28');
@@ -206,30 +206,30 @@ export class AuthCinemaPan {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 2048, 1024);
 
-    // Subtle crisp border defining the cinema screen canvas edge
+    // Crisp inner border defining the projection screen
     ctx.strokeStyle = 'rgba(255, 224, 170, 0.22)';
     ctx.lineWidth = 10;
-    ctx.strokeRect(18, 18, 2012, 988);
+    ctx.strokeRect(24, 24, 2000, 976);
 
-    // Massive NAZARA wordmark projected on the screen
+    // Centered NAZARA wordmark cleanly padded inside the screen (~74% width)
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '800 310px "Syne", sans-serif';
+    ctx.font = '800 205px "Syne", sans-serif';
 
-    const goldGrad = ctx.createLinearGradient(0, 280, 0, 740);
+    const goldGrad = ctx.createLinearGradient(0, 320, 0, 620);
     goldGrad.addColorStop(0, '#fff6dc');
     goldGrad.addColorStop(0.5, '#ffb627');
     goldGrad.addColorStop(1, '#c97b12');
 
-    ctx.shadowColor = 'rgba(255, 182, 39, 0.35)';
-    ctx.shadowBlur = 36;
+    ctx.shadowColor = 'rgba(255, 182, 39, 0.32)';
+    ctx.shadowBlur = 32;
     ctx.fillStyle = goldGrad;
-    ctx.fillText('NAZARA', 1024, 480);
+    ctx.fillText('NAZARA', 1024, 470, 1520);
 
     ctx.shadowBlur = 0;
-    ctx.font = '500 42px "Outfit", sans-serif';
+    ctx.font = '500 36px "Outfit", sans-serif';
     ctx.fillStyle = 'rgba(244, 230, 200, 0.78)';
-    ctx.fillText('SIGHTLINES  ·  ACOUSTICS  ·  3D SEAT VIEW', 1024, 700);
+    ctx.fillText('SIGHTLINES  ·  ACOUSTICS  ·  3D SEAT VIEW', 1024, 665, 1400);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -243,7 +243,6 @@ export class AuthCinemaPan {
     const screenY = 4.4;
     const screenZ = 1.25;
 
-    // Matte black cinema masking bezel around the screen
     const frame = new THREE.Mesh(
       new THREE.BoxGeometry(screenW + 0.9, screenH + 0.8, 0.22),
       new THREE.MeshStandardMaterial({ color: 0x050609, roughness: 0.96 })
@@ -251,7 +250,6 @@ export class AuthCinemaPan {
     frame.position.set(0, screenY, screenZ - 0.14);
     this.scene.add(frame);
 
-    // Raised stage apron below the screen
     const apron = new THREE.Mesh(
       new THREE.BoxGeometry(screenW + 2.4, 0.55, 1.3),
       new THREE.MeshStandardMaterial({ color: 0x11131d, roughness: 0.85 })
@@ -259,7 +257,6 @@ export class AuthCinemaPan {
     apron.position.set(0, 0.28, screenZ + 0.6);
     this.scene.add(apron);
 
-    // Deep crimson velvet curtains flanking the screen
     const curtainMat = new THREE.MeshStandardMaterial({ color: 0x560c20, roughness: 0.9 });
     const leftCurtain = new THREE.Mesh(new THREE.BoxGeometry(2.0, 9.2, 0.5), curtainMat);
     leftCurtain.position.set(-screenW / 2 - 1.1, 4.6, screenZ + 0.2);
@@ -267,7 +264,6 @@ export class AuthCinemaPan {
     rightCurtain.position.set(screenW / 2 + 1.1, 4.6, screenZ + 0.2);
     this.scene.add(leftCurtain, rightCurtain);
 
-    // Gently curved INOX projection screen with NAZARA
     const screenGeo = new THREE.PlaneGeometry(screenW, screenH, 32, 1);
     const pos = screenGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {

@@ -72,6 +72,10 @@
           <button id="switchModeBtn" class="auth-link-btn" type="button">Create an account</button>
         </div>
       </div>
+
+      <footer class="auth-credit">
+        Made by <strong>Abhijeet Tewary</strong>
+      </footer>
     </section>
   </main>
 
@@ -137,12 +141,12 @@
         'nazara_user',
         JSON.stringify({ name: isSignUp ? name : email.split('@')[0], email, guest: false })
       );
-      window.location.href = '/booking.html';
+      window.location.href = '/des.html';
     });
 
     guestBtn.addEventListener('click', () => {
       localStorage.setItem('nazara_user', JSON.stringify({ name: 'Guest', guest: true }));
-      window.location.href = '/booking.html';
+      window.location.href = '/des.html';
     });
   </script>
 </body>
