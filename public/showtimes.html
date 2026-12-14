@@ -10,25 +10,117 @@
   <link rel="stylesheet" href="/css/discover.css" />
   <style>
     .showtime-hero {
+      display: grid;
+      grid-template-columns: minmax(300px, 1fr) 1.35fr;
+      gap: 32px;
+      align-items: stretch;
+      padding: 24px 28px;
+      border-radius: 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+    }
+    .hero-part-left {
       display: flex;
-      gap: 24px;
+      gap: 22px;
       align-items: center;
-      padding-bottom: 24px;
-      border-bottom: 1px solid var(--border-soft);
+      padding-right: 24px;
+      border-right: 1px solid var(--border-soft);
     }
     .showtime-poster {
-      width: 110px;
-      height: 158px;
+      width: 118px;
+      height: 170px;
       object-fit: cover;
       object-position: center top;
       border-radius: 10px;
       border: 1px solid var(--border-strong);
       background: #232633;
+      flex-shrink: 0;
+    }
+    .imdb-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 12px;
+      padding: 5px 11px;
+      border-radius: 8px;
+      background: #151720;
+      color: #ffffff;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+    .imdb-star {
+      color: #f5c518;
+      font-size: 0.95rem;
+      line-height: 1;
+    }
+    .imdb-tag {
+      background: #f5c518;
+      color: #151720;
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 5px;
+      border-radius: 4px;
+      letter-spacing: 0.03em;
+    }
+    .imdb-votes {
+      color: #9ba1b4;
+      font-weight: 500;
+      font-size: 0.78rem;
+    }
+    .hero-part-right {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .movie-short-desc {
+      margin: 0;
+      font-size: 0.93rem;
+      line-height: 1.55;
+      color: #2f3340;
+    }
+    .credits-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 18px;
+      font-size: 0.84rem;
+      color: var(--ink-muted);
+    }
+    .credit-item.full-span {
+      grid-column: 1 / -1;
+    }
+    .credit-label {
+      font-weight: 600;
+      color: var(--ink-main);
+    }
+    .hero-right-foot {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      padding-top: 6px;
+    }
+    .explore-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--accent-crimson);
+      background: rgba(166, 27, 62, 0.07);
+      color: var(--accent-crimson);
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 140ms ease, color 140ms ease;
+    }
+    .explore-btn:hover {
+      background: var(--accent-crimson);
+      color: #ffffff;
     }
     .date-strip {
       display: flex;
       gap: 10px;
-      margin: 22px 0;
+      margin: 6px 0;
     }
     .date-pill {
       display: flex;
@@ -55,7 +147,7 @@
     }
     .theatre-row {
       display: grid;
-      grid-template-columns: 320px 1fr;
+      grid-template-columns: 340px 1fr;
       gap: 24px;
       align-items: center;
       padding: 22px 24px;
@@ -105,8 +197,24 @@
       font-weight: 600;
       margin-top: 2px;
     }
-    @media (max-width: 820px) {
-      .theatre-row { grid-template-columns: 1fr; }
+    @media (max-width: 960px) {
+      .showtime-hero {
+        grid-template-columns: 1fr;
+        gap: 20px;
+        padding: 20px;
+      }
+      .hero-part-left {
+        padding-right: 0;
+        padding-bottom: 18px;
+        border-right: 0;
+        border-bottom: 1px solid var(--border-soft);
+      }
+      .credits-grid {
+        grid-template-columns: 1fr;
+      }
+      .theatre-row {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
@@ -134,13 +242,44 @@
   </header>
 
   <main class="disc-main" style="gap: 24px;">
-    <div id="movieHeader" class="showtime-hero">
-      <img id="moviePoster" class="showtime-poster" referrerpolicy="no-referrer" src="" alt="" />
-      <div>
-        <h1 id="movieTitle" class="section-title" style="font-size: 2rem;">Loading…</h1>
-        <p id="movieSub" style="margin: 6px 0 0; color: var(--ink-muted);"></p>
+    <section id="movieHeader" class="showtime-hero" aria-label="Movie overview">
+      <div class="hero-part-left">
+        <img id="moviePoster" class="showtime-poster" referrerpolicy="no-referrer" src="" alt="" />
+        <div>
+          <h1 id="movieTitle" class="section-title" style="font-size: 1.9rem; line-height: 1.15;">Loading…</h1>
+          <p id="movieSub" style="margin: 6px 0 0; font-size: 0.9rem; color: var(--ink-muted);"></p>
+          <div id="imdbBadge" class="imdb-pill" style="display: none;">
+            <span class="imdb-tag">IMDb</span>
+            <span class="imdb-star" aria-hidden="true">★</span>
+            <span id="imdbScore"></span>
+            <span id="imdbVotes" class="imdb-votes"></span>
+          </div>
+        </div>
       </div>
-    </div>
+
+      <div class="hero-part-right">
+        <p id="movieDesc" class="movie-short-desc"></p>
+
+        <div class="credits-grid">
+          <div class="credit-item full-span">
+            <span class="credit-label">Starring: </span>
+            <span id="movieCast">—</span>
+          </div>
+          <div class="credit-item">
+            <span class="credit-label">Director: </span>
+            <span id="movieDirector">—</span>
+          </div>
+          <div class="credit-item">
+            <span class="credit-label">Producer: </span>
+            <span id="movieProducer">—</span>
+          </div>
+        </div>
+
+        <div class="hero-right-foot">
+          <a id="exploreLink" class="explore-btn" href="/movie-detail.html">Explore trailers, cast & reviews →</a>
+        </div>
+      </div>
+    </section>
 
     <div class="date-strip" role="tablist" aria-label="Select date">
       <button class="date-pill is-active" type="button" data-date="14 Dec"><strong>14</strong><span>Mon</span></button>
@@ -164,9 +303,30 @@
   </dialog>
 
   <footer class="disc-footer">
-    <div class="footer-bottom" style="margin-top: 0;">
-      <span>© 2026 NAZARA. All rights reserved.</span>
-      <span>Made by <strong style="color: #e8e9f2;">Abhijeet Tewary</strong></span>
+    <div class="footer-inner">
+      <div>
+        <div class="footer-brand">NAZARA</div>
+        <p class="footer-tagline">
+          See your seat before you pay. Built with real room geometry, 3D cinema previews, and live acoustic mapping.
+        </p>
+      </div>
+      <div class="footer-col">
+        <h4>Explore</h4>
+        <a href="/des.html">For you</a>
+        <a href="/movies.html">Movies</a>
+        <a href="/concerts.html">Concerts & Events</a>
+      </div>
+      <div class="footer-col">
+        <h4>Account</h4>
+        <a href="/">Sign in / Create account</a>
+      </div>
+      <div class="footer-col">
+        <h4>Studio</h4>
+        <a href="/booking.html">Open Seat Studio</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>Made by <strong>Abhijeet Tewary</strong></span>
     </div>
   </footer>
 
@@ -180,6 +340,14 @@
     const moviePoster = document.getElementById('moviePoster');
     const movieTitle = document.getElementById('movieTitle');
     const movieSub = document.getElementById('movieSub');
+    const imdbBadge = document.getElementById('imdbBadge');
+    const imdbScore = document.getElementById('imdbScore');
+    const imdbVotes = document.getElementById('imdbVotes');
+    const movieDesc = document.getElementById('movieDesc');
+    const movieCast = document.getElementById('movieCast');
+    const movieDirector = document.getElementById('movieDirector');
+    const movieProducer = document.getElementById('movieProducer');
+    const exploreLink = document.getElementById('exploreLink');
     const theatreList = document.getElementById('theatreList');
 
     let selectedDate = '14 Dec';
@@ -230,19 +398,45 @@
 
     initLocationSystem(async (city) => {
       const movies = await fetchVenuesByCity(city, 'movie');
-      currentScreens = movies.filter(
+      const matched = movies.filter(
         (m) => m.eventTitle.toLowerCase() === eventName.toLowerCase()
       );
-      if (!currentScreens.length && movies.length) {
-        currentScreens = [movies[0]];
+
+      const uniqueTheatres = new Map();
+      const sourceList = matched.length ? matched : movies;
+      for (const m of sourceList) {
+        if (!uniqueTheatres.has(m.name)) {
+          uniqueTheatres.set(m.name, m);
+        }
       }
+      currentScreens = [...uniqueTheatres.values()];
+
       if (currentScreens.length) {
         const first = currentScreens[0];
+        const details = first.movieDetails || {};
+        const titleText = eventName || first.eventTitle;
+
         moviePoster.referrerPolicy = 'no-referrer';
         moviePoster.src = first.posterUrl;
-        moviePoster.alt = first.eventTitle;
-        movieTitle.textContent = first.eventTitle;
-        movieSub.textContent = `${first.subtitle} · ${city}`;
+        moviePoster.alt = titleText;
+        movieTitle.textContent = titleText;
+        movieSub.textContent = `${first.subtitle} · ${city} · ${currentScreens.length} ${currentScreens.length === 1 ? 'theatre' : 'theatres'} available`;
+
+        if (details.imdbRating) {
+          imdbBadge.style.display = 'inline-flex';
+          imdbScore.textContent = `${details.imdbRating} / 10`;
+          imdbVotes.textContent = details.imdbVotes ? `(${details.imdbVotes})` : '';
+        } else {
+          imdbBadge.style.display = 'none';
+        }
+
+        movieDesc.textContent = first.description || '';
+        const topCast = (details.cast || []).slice(0, 4).map((c) => c.name).join(', ');
+        movieCast.textContent = topCast || 'Cast TBA';
+        movieDirector.textContent = details.director || 'TBA';
+        movieProducer.textContent = details.producer || 'TBA';
+
+        exploreLink.href = `/movie-detail.html?event=${encodeURIComponent(titleText)}&city=${encodeURIComponent(city)}`;
       }
       renderTheatres();
     });

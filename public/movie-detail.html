@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NAZARA — Movie Details, Trailers, Cast & Reviews</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/discover.css" />
+  <style>
+    .detail-hero {
+      position: relative;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border-soft);
+      background: #171923;
+      color: #f4f2ec;
+    }
+    .detail-hero-bg {
+      position: absolute;
+      inset: -24px;
+      background-size: cover;
+      background-position: center;
+      filter: blur(28px) saturate(1.15);
+      opacity: 0.34;
+    }
+    .detail-hero-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(95deg, rgba(16, 18, 26, 0.94) 0%, rgba(16, 18, 26, 0.82) 60%, rgba(16, 18, 26, 0.7) 100%);
+    }
+    .detail-hero-inner {
+      position: relative;
+      z-index: 2;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 40px 28px 46px;
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 36px;
+      align-items: center;
+    }
+    .detail-poster {
+      width: 240px;
+      height: 356px;
+      object-fit: cover;
+      object-position: center top;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5);
+      background: #232633;
+    }
+    .detail-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #d6d9e5;
+      text-decoration: none;
+      font-size: 0.86rem;
+      margin-bottom: 12px;
+    }
+    .detail-back:hover { color: #ffffff; }
+    .detail-title {
+      margin: 0 0 8px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: clamp(2rem, 3.6vw, 3rem);
+      color: #ffffff;
+      line-height: 1.08;
+    }
+    .detail-sub {
+      margin: 0 0 16px;
+      color: #c2c6d6;
+      font-size: 0.96rem;
+    }
+    .ratings-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .rating-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: #ffffff;
+    }
+    .rating-tag-imdb {
+      background: #f5c518;
+      color: #151720;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .rating-tag-rt {
+      background: #fa320a;
+      color: #ffffff;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .rating-tag-mc {
+      background: #66cc33;
+      color: #151720;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .detail-desc {
+      margin: 0 0 18px;
+      max-width: 720px;
+      color: #dde0ec;
+      line-height: 1.62;
+      font-size: 0.98rem;
+    }
+    .detail-crew-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 26px;
+      font-size: 0.88rem;
+      color: #b4b9cb;
+      margin-bottom: 22px;
+    }
+    .detail-crew-row strong { color: #ffffff; }
+    .btn-book-light {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 26px;
+      border-radius: 10px;
+      background: var(--accent-crimson);
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+    .btn-book-light:hover { background: var(--accent-crimson-hover); }
+
+    .media-stage {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    .player-shell {
+      background: #0d0f15;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 14px 32px rgba(21, 23, 32, 0.12);
+    }
+    .player-frame {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border: 0;
+      display: block;
+    }
+    .player-caption {
+      padding: 14px 18px;
+      background: #14161f;
+      color: #ffffff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .player-caption h3 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    .player-caption span {
+      font-size: 0.82rem;
+      color: #9ba1b4;
+    }
+    .media-playlist {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .playlist-group-title {
+      margin: 0 0 8px;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--accent-crimson);
+      font-weight: 700;
+    }
+    .media-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .media-item {
+      display: grid;
+      grid-template-columns: 112px 1fr;
+      gap: 12px;
+      align-items: center;
+      padding: 8px;
+      border-radius: 12px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-surface);
+      text-align: left;
+      cursor: pointer;
+      font-family: 'Outfit', sans-serif;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+    .media-item:hover,
+    .media-item.is-playing {
+      border-color: var(--accent-crimson);
+      background: #ffffff;
+    }
+    .media-thumb-wrap {
+      position: relative;
+      border-radius: 8px;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      background: #1a1d28;
+    }
+    .media-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .media-dur {
+      position: absolute;
+      right: 4px;
+      bottom: 4px;
+      background: rgba(15, 17, 24, 0.86);
+      color: #ffffff;
+      font-size: 0.68rem;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .media-item-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--ink-main);
+      margin: 0 0 3px;
+    }
+    .media-item-sub {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      margin: 0;
+    }
+
+    .cast-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 20px;
+    }
+    .cast-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .cast-photo-box {
+      position: relative;
+      aspect-ratio: 4 / 5;
+      background: #232633;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #e8e9f2;
+      font-family: 'Syne', sans-serif;
+      font-size: 1.8rem;
+      font-weight: 700;
+    }
+    .cast-photo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 20%;
+      display: block;
+    }
+    .cast-body {
+      padding: 12px 14px;
+    }
+    .cast-name {
+      margin: 0 0 2px;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--ink-main);
+    }
+    .cast-role {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+    }
+
+    .editorial-box {
+      padding: 28px 32px;
+      border-radius: 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+    }
+    .editorial-kicker {
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent-crimson);
+    }
+    .editorial-headline {
+      margin: 8px 0 12px;
+      font-family: 'Syne', sans-serif;
+      font-size: 1.45rem;
+      line-height: 1.25;
+      color: var(--ink-main);
+    }
+    .editorial-verdict {
+      margin: 0 0 18px;
+      padding: 12px 16px;
+      border-left: 3px solid var(--accent-crimson);
+      background: var(--bg-page);
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--ink-main);
+    }
+    .editorial-para {
+      margin: 0 0 14px;
+      font-size: 0.96rem;
+      line-height: 1.68;
+      color: #343846;
+    }
+    .editorial-para:last-child { margin-bottom: 0; }
+
+    .reviews-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 20px;
+    }
+    .review-card {
+      padding: 20px 22px;
+      border-radius: 14px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .review-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .review-source {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: var(--bg-elevated);
+      color: var(--ink-main);
+    }
+    .review-score {
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: var(--accent-crimson);
+    }
+    .review-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--ink-main);
+    }
+    .review-quote {
+      margin: 0;
+      font-size: 0.9rem;
+      line-height: 1.58;
+      color: var(--ink-muted);
+    }
+    .review-author {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-soft);
+      font-size: 0.8rem;
+      color: #6c7182;
+    }
+
+    .review-form-box {
+      margin-top: 24px;
+      padding: 22px 24px;
+      border-radius: 14px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+    }
+    .review-form-grid {
+      display: grid;
+      grid-template-columns: 1fr 140px;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .rev-input {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.9rem;
+      color: var(--ink-main);
+    }
+    .rev-submit {
+      margin-top: 12px;
+      padding: 10px 20px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--ink-main);
+      color: #ffffff;
+      font-family: 'Outfit', sans-serif;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .rev-submit:hover { background: var(--accent-crimson); }
+
+    @media (max-width: 960px) {
+      .detail-hero-inner,
+      .media-stage {
+        grid-template-columns: 1fr;
+      }
+      .detail-poster {
+        width: 180px;
+        height: 266px;
+      }
+      .review-form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body class="discover-page">
+  <header class="disc-header">
+    <div class="disc-nav-top">
+      <div class="disc-nav-left">
+        <a href="/des.html" class="disc-brand">NAZARA</a>
+        <button id="locationBtn" class="disc-location-btn" type="button">
+          <span id="locCityLabel" class="disc-loc-city">Select city</span>
+          <span class="disc-loc-sub">Change location ▾</span>
+        </button>
+      </div>
+      <div></div>
+      <div class="disc-nav-right">
+        <a href="/" id="authAction" class="disc-auth-btn">Login / Sign up</a>
+      </div>
+    </div>
+
+    <nav class="disc-subnav" aria-label="Main sections">
+      <a href="/des.html" class="subnav-link">For you</a>
+      <a href="/movies.html" class="subnav-link is-active">Movies</a>
+      <a href="/concerts.html" class="subnav-link">Concerts & Events</a>
+    </nav>
+  </header>
+
+  <section class="detail-hero" aria-label="Movie hero">
+    <div id="heroBg" class="detail-hero-bg"></div>
+    <div class="detail-hero-scrim"></div>
+    <div class="detail-hero-inner">
+      <img id="detailPoster" class="detail-poster" referrerpolicy="no-referrer" src="" alt="" />
+      <div>
+        <a id="backToShowtimes" class="detail-back" href="/movies.html">← Back to theatres & showtimes</a>
+        <h1 id="detailTitle" class="detail-title">Loading…</h1>
+        <p id="detailSub" class="detail-sub"></p>
+
+        <div id="ratingsBar" class="ratings-bar"></div>
+        <p id="detailDesc" class="detail-desc"></p>
+
+        <div id="crewRow" class="detail-crew-row"></div>
+        <a id="bookTicketsBtn" class="btn-book-light" href="/showtimes.html">Book tickets →</a>
+      </div>
+    </div>
+  </section>
+
+  <main class="disc-main">
+    <section id="mediaSection" aria-label="Trailers and official songs">
+      <div class="section-head">
+        <h2 class="section-title">Trailers & Official Songs</h2>
+      </div>
+      <div class="media-stage">
+        <div class="player-shell">
+          <iframe
+            id="mediaPlayer"
+            class="player-frame"
+            src=""
+            title="Movie trailer or song player"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen
+          ></iframe>
+          <div class="player-caption">
+            <h3 id="playerTitle">Select a video</h3>
+            <span id="playerSub"></span>
+          </div>
+        </div>
+
+        <div id="mediaPlaylist" class="media-playlist"></div>
+      </div>
+    </section>
+
+    <section aria-label="Cast">
+      <div class="section-head">
+        <h2 class="section-title">Cast</h2>
+      </div>
+      <div id="castGrid" class="cast-grid"></div>
+    </section>
+
+    <section aria-label="Detailed movie review">
+      <div class="section-head">
+        <h2 class="section-title">Detailed Review</h2>
+      </div>
+      <article id="editorialReview" class="editorial-box"></article>
+    </section>
+
+    <section aria-label="Critic reviews">
+      <div class="section-head">
+        <h2 class="section-title">Reviews from Top Publications & Sites</h2>
+      </div>
+      <div id="criticGrid" class="reviews-grid"></div>
+    </section>
+
+    <section aria-label="Audience reviews">
+      <div class="section-head">
+        <h2 class="section-title">Audience & Customer Reviews</h2>
+      </div>
+      <div id="userReviewsGrid" class="reviews-grid"></div>
+
+      <form id="reviewForm" class="review-form-box">
+        <h3 style="margin: 0 0 12px; font-size: 1.05rem;">Share your review</h3>
+        <div class="review-form-grid">
+          <input id="revTitle" class="rev-input" type="text" placeholder="Review headline…" required />
+          <select id="revRating" class="rev-input" aria-label="Your rating">
+            <option value="10">★ 10 / 10</option>
+            <option value="9" selected>★ 9 / 10</option>
+            <option value="8">★ 8 / 10</option>
+            <option value="7">★ 7 / 10</option>
+            <option value="6">★ 6 / 10</option>
+            <option value="5">★ 5 / 10</option>
+          </select>
+        </div>
+        <textarea id="revComment" class="rev-input" rows="3" placeholder="What did you think about the performances, music, and big-screen experience?" required></textarea>
+        <button class="rev-submit" type="submit">Post Review</button>
+      </form>
+    </section>
+  </main>
+
+  <dialog id="locationModal" class="loc-dialog" aria-label="Select your city">
+    <div class="loc-head">
+      <h2>Choose your city</h2>
+      <button id="closeLocBtn" class="loc-close" type="button" aria-label="Close">✕</button>
+    </div>
+    <button id="detectLocBtn" class="loc-detect-btn" type="button">Use my current location</button>
+    <p id="locStatus" class="loc-status" role="status"></p>
+    <div id="cityList" class="city-grid"></div>
+  </dialog>
+
+  <footer class="disc-footer">
+    <div class="footer-inner">
+      <div>
+        <div class="footer-brand">NAZARA</div>
+        <p class="footer-tagline">
+          See your seat before you pay. Built with real room geometry, 3D cinema previews, and live acoustic mapping.
+        </p>
+      </div>
+      <div class="footer-col">
+        <h4>Explore</h4>
+        <a href="/des.html">For you</a>
+        <a href="/movies.html">Movies</a>
+        <a href="/concerts.html">Concerts & Events</a>
+      </div>
+      <div class="footer-col">
+        <h4>Account</h4>
+        <a href="/">Sign in / Create account</a>
+      </div>
+      <div class="footer-col">
+        <h4>Studio</h4>
+        <a href="/booking.html">Open Seat Studio</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>Made by <strong>Abhijeet Tewary</strong></span>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { initHeaderAuth, initLocationSystem, fetchVenuesByCity } from '/js/discoverCommon.js';
+
+    initHeaderAuth();
+
+    const params = new URLSearchParams(window.location.search);
+    const eventName = params.get('event') || '';
+
+    const heroBg = document.getElementById('heroBg');
+    const detailPoster = document.getElementById('detailPoster');
+    const backToShowtimes = document.getElementById('backToShowtimes');
+    const bookTicketsBtn = document.getElementById('bookTicketsBtn');
+    const detailTitle = document.getElementById('detailTitle');
+    const detailSub = document.getElementById('detailSub');
+    const ratingsBar = document.getElementById('ratingsBar');
+    const detailDesc = document.getElementById('detailDesc');
+    const crewRow = document.getElementById('crewRow');
+    const mediaPlayer = document.getElementById('mediaPlayer');
+    const playerTitle = document.getElementById('playerTitle');
+    const playerSub = document.getElementById('playerSub');
+    const mediaPlaylist = document.getElementById('mediaPlaylist');
+    const castGrid = document.getElementById('castGrid');
+    const editorialReview = document.getElementById('editorialReview');
+    const criticGrid = document.getElementById('criticGrid');
+    const userReviewsGrid = document.getElementById('userReviewsGrid');
+    const reviewForm = document.getElementById('reviewForm');
+
+    let currentMovieKey = '';
+    let baseUserReviews = [];
+
+    function setActiveVideo(item, autoplay = false) {
+      if (!item) return;
+      mediaPlayer.src = `https://www.youtube.com/embed/${item.youtubeId}?rel=0&modestbranding=1${autoplay ? '&autoplay=1' : ''}`;
+      playerTitle.textContent = item.title;
+      playerSub.textContent = item.subtitle || '';
+
+      document.querySelectorAll('.media-item').forEach((btn) => {
+        btn.classList.toggle('is-playing', btn.dataset.yt === item.youtubeId);
+      });
+    }
+
+    function renderMedia(trailers = [], songs = []) {
+      const groups = [];
+      if (trailers.length) groups.push({ label: 'Official Trailers & Promos', items: trailers });
+      if (songs.length) groups.push({ label: 'Official Songs & Soundtrack', items: songs });
+
+      if (!groups.length) {
+        document.getElementById('mediaSection').style.display = 'none';
+        return;
+      }
+
+      document.getElementById('mediaSection').style.display = 'block';
+      mediaPlaylist.innerHTML = groups
+        .map(
+          (g) => `
+          <div>
+            <h3 class="playlist-group-title">${g.label}</h3>
+            <div class="media-list">
+              ${g.items
+                .map(
+                  (item) => `
+                <button type="button" class="media-item" data-yt="${item.youtubeId}" data-title="${item.title.replace(/"/g, '&quot;')}" data-sub="${(item.subtitle || '').replace(/"/g, '&quot;')}">
+                  <div class="media-thumb-wrap">
+                    <img class="media-thumb" src="https://img.youtube.com/vi/${item.youtubeId}/hqdefault.jpg" alt="${item.title}" loading="lazy" />
+                    ${item.duration ? `<span class="media-dur">${item.duration}</span>` : ''}
+                  </div>
+                  <div>
+                    <p class="media-item-title">${item.title}</p>
+                    <p class="media-item-sub">${item.subtitle || ''}</p>
+                  </div>
+                </button>`
+                )
+                .join('')}
+            </div>
+          </div>`
+        )
+        .join('');
+
+      const firstItem = trailers[0] || songs[0];
+      setActiveVideo(firstItem, false);
+
+      mediaPlaylist.querySelectorAll('.media-item').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setActiveVideo(
+            { youtubeId: btn.dataset.yt, title: btn.dataset.title, subtitle: btn.dataset.sub },
+            true
+          );
+        });
+      });
+    }
+
+    function getInitials(name) {
+      return name
+        .split(' ')
+        .map((p) => p[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase();
+    }
+
+    async function loadCastPhotos(cast = []) {
+      castGrid.innerHTML = cast
+        .map(
+          (c, i) => `
+          <article class="cast-card">
+            <div id="castPhotoBox-${i}" class="cast-photo-box">${getInitials(c.name)}</div>
+            <div class="cast-body">
+              <h3 class="cast-name">${c.name}</h3>
+              <p class="cast-role">${c.role || 'Cast'}</p>
+            </div>
+          </article>`
+        )
+        .join('');
+
+      await Promise.all(
+        cast.map(async (c, i) => {
+          const wikiSlug = c.wikiTitle || c.name.replace(/\s+/g, '_');
+          try {
+            const res = await fetch(
+              `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(wikiSlug)}`
+            );
+            if (!res.ok) return;
+            const data = await res.json();
+            const photoUrl = data.thumbnail?.source || data.originalimage?.source;
+            if (!photoUrl) return;
+
+            const box = document.getElementById(`castPhotoBox-${i}`);
+            if (box) {
+              box.innerHTML = `<img class="cast-photo" referrerpolicy="no-referrer" src="${photoUrl}" alt="${c.name}" loading="lazy" />`;
+            }
+          } catch {
+            // Keep monogram fallback
+          }
+        })
+      );
+    }
+
+    function renderUserReviews() {
+      const storageKey = `nazara_reviews_${currentMovieKey}`;
+      let localReviews = [];
+      try {
+        localReviews = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      } catch {
+        localReviews = [];
+      }
+
+      const combined = [...localReviews, ...baseUserReviews];
+      userReviewsGrid.innerHTML = combined.length
+        ? combined
+            .map(
+              (r) => `
+            <article class="review-card">
+              <div class="review-top">
+                <span class="review-source">${r.source}</span>
+                <span class="review-score">★ ${r.rating} / 10</span>
+              </div>
+              <h3 class="review-title">${r.title}</h3>
+              <p class="review-quote">${r.comment}</p>
+              <div class="review-author">${r.author}${r.date ? ` · ${r.date}` : ''}</div>
+            </article>`
+            )
+            .join('')
+        : '<div class="empty-box">No audience reviews yet. Be the first to review!</div>';
+    }
+
+    reviewForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const titleInput = document.getElementById('revTitle');
+      const ratingInput = document.getElementById('revRating');
+      const commentInput = document.getElementById('revComment');
+
+      let authorName = 'NAZARA Viewer';
+      try {
+        const saved = JSON.parse(localStorage.getItem('nazara_user') || 'null');
+        if (saved && saved.name && !saved.guest) authorName = saved.name;
+      } catch {
+        // default authorName
+      }
+
+      const storageKey = `nazara_reviews_${currentMovieKey}`;
+      const existing = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      existing.unshift({
+        source: 'NAZARA Verified',
+        author: authorName,
+        rating: Number(ratingInput.value),
+        date: 'Just now',
+        title: titleInput.value.trim(),
+        comment: commentInput.value.trim()
+      });
+      localStorage.setItem(storageKey, JSON.stringify(existing));
+      reviewForm.reset();
+      renderUserReviews();
+    });
+
+    initLocationSystem(async (city) => {
+      const movies = await fetchVenuesByCity(city, 'movie');
+      const movie =
+        movies.find((m) => m.eventTitle.toLowerCase() === eventName.toLowerCase()) ||
+        movies[0];
+
+      if (!movie) return;
+
+      const d = movie.movieDetails || {};
+      currentMovieKey = movie.eventTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      document.title = `${movie.eventTitle} — NAZARA`;
+
+      const showtimesHref = `/showtimes.html?event=${encodeURIComponent(movie.eventTitle)}&city=${encodeURIComponent(city)}`;
+      backToShowtimes.href = showtimesHref;
+      bookTicketsBtn.href = showtimesHref;
+
+      heroBg.style.backgroundImage = `url('${movie.posterUrl}')`;
+      detailPoster.src = movie.posterUrl;
+      detailPoster.alt = movie.eventTitle;
+      detailTitle.textContent = movie.eventTitle;
+      detailSub.textContent = [movie.subtitle, d.runtime, d.releaseDate].filter(Boolean).join(' · ');
+      detailDesc.textContent = movie.description || '';
+
+      const ratingHtml = [];
+      if (d.imdbRating) {
+        ratingHtml.push(
+          `<span class="rating-chip"><span class="rating-tag-imdb">IMDb</span> ★ ${d.imdbRating}/10 ${d.imdbVotes ? `<span style="color:#9ba1b4;font-weight:500;">(${d.imdbVotes})</span>` : ''}</span>`
+        );
+      }
+      if (d.rottenTomatoes) {
+        ratingHtml.push(
+          `<span class="rating-chip"><span class="rating-tag-rt">RT</span> ${d.rottenTomatoes}</span>`
+        );
+      }
+      if (d.metacritic) {
+        ratingHtml.push(
+          `<span class="rating-chip"><span class="rating-tag-mc">MC</span> ${d.metacritic} Metascore</span>`
+        );
+      }
+      ratingsBar.innerHTML = ratingHtml.join('');
+
+      crewRow.innerHTML = [
+        d.director ? `<span><strong>Director:</strong> ${d.director}</span>` : '',
+        d.producer ? `<span><strong>Producer:</strong> ${d.producer}</span>` : '',
+        d.music ? `<span><strong>Music:</strong> ${d.music}</span>` : ''
+      ]
+        .filter(Boolean)
+        .join('');
+
+      renderMedia(d.trailers || [], d.songs || []);
+      loadCastPhotos(d.cast || []);
+
+      if (d.detailedReview && d.detailedReview.headline) {
+        editorialReview.innerHTML = `
+          <span class="editorial-kicker">NAZARA Editorial Critique</span>
+          <h3 class="editorial-headline">${d.detailedReview.headline}</h3>
+          <div class="editorial-verdict">${d.detailedReview.verdict}</div>
+          ${(d.detailedReview.paragraphs || []).map((p) => `<p class="editorial-para">${p}</p>`).join('')}
+        `;
+      } else {
+        editorialReview.innerHTML = '<p class="editorial-para">Detailed review coming soon.</p>';
+      }
+
+      criticGrid.innerHTML = (d.criticReviews || []).length
+        ? d.criticReviews
+            .map(
+              (c) => `
+            <article class="review-card">
+              <div class="review-top">
+                <span class="review-source">${c.source}</span>
+                <span class="review-score">${c.score}</span>
+              </div>
+              <p class="review-quote">“${c.quote}”</p>
+              <div class="review-author">${c.author}</div>
+            </article>`
+            )
+            .join('')
+        : '<div class="empty-box">No critic reviews listed yet.</div>';
+
+      baseUserReviews = d.userReviews || [];
+      renderUserReviews();
+    });
+  </script>
+</body>
+</html>

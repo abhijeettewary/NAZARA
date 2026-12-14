@@ -34,6 +34,72 @@ const tierSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const castMemberSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true },
+    role: { type: String, default: '' },
+    wikiTitle: { type: String, default: '' }
+  },
+  { _id: false }
+);
+
+const mediaItemSchema = new mongoose.Schema(
+  {
+    title: { type: String, required: true },
+    subtitle: { type: String, default: '' },
+    youtubeId: { type: String, required: true },
+    duration: { type: String, default: '' }
+  },
+  { _id: false }
+);
+
+const criticReviewSchema = new mongoose.Schema(
+  {
+    source: { type: String, required: true },
+    score: { type: String, required: true },
+    author: { type: String, default: '' },
+    quote: { type: String, required: true }
+  },
+  { _id: false }
+);
+
+const userReviewSchema = new mongoose.Schema(
+  {
+    source: { type: String, required: true },
+    author: { type: String, required: true },
+    rating: { type: Number, required: true },
+    date: { type: String, default: '' },
+    title: { type: String, required: true },
+    comment: { type: String, required: true }
+  },
+  { _id: false }
+);
+
+const movieDetailsSchema = new mongoose.Schema(
+  {
+    imdbRating: { type: String, default: '' },
+    imdbVotes: { type: String, default: '' },
+    rottenTomatoes: { type: String, default: '' },
+    metacritic: { type: String, default: '' },
+    director: { type: String, default: '' },
+    producer: { type: String, default: '' },
+    music: { type: String, default: '' },
+    runtime: { type: String, default: '' },
+    releaseDate: { type: String, default: '' },
+    cast: [castMemberSchema],
+    trailers: [mediaItemSchema],
+    songs: [mediaItemSchema],
+    detailedReview: {
+      headline: { type: String, default: '' },
+      verdict: { type: String, default: '' },
+      paragraphs: [{ type: String }]
+    },
+    criticReviews: [criticReviewSchema],
+    userReviews: [userReviewSchema]
+  },
+  { _id: false }
+);
+
 const venueSchema = new mongoose.Schema(
   {
     slug: { type: String, required: true, unique: true },
@@ -52,6 +118,7 @@ const venueSchema = new mongoose.Schema(
     showtimes: [{ type: String }],
     distanceKm: { type: String, default: '' },
     cancellable: { type: Boolean, default: false },
+    movieDetails: { type: movieDetailsSchema, default: undefined },
     interiorTheme: {
       style: { type: String, default: 'inox-gold' },
       wallColor: { type: String, default: '#0e1018' },

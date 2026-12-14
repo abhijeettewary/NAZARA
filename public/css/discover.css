@@ -700,11 +700,13 @@ body.discover-page {
   border-color: var(--ink-main);
 }
 
+/* Signature Maroon Footer across all pages */
 .disc-footer {
   margin-top: auto;
-  background: #14161f;
-  color: #e8e9f2;
+  background: var(--accent-crimson);
+  color: #ffffff;
   padding: 48px 28px 28px;
+  border-top: 1px solid var(--accent-crimson-hover);
 }
 
 .footer-inner {
@@ -714,7 +716,7 @@ body.discover-page {
   grid-template-columns: 1.4fr 1fr 1fr 1fr;
   gap: 32px;
   padding-bottom: 32px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
 }
 
 .footer-brand {
@@ -726,6 +728,13 @@ body.discover-page {
   margin-bottom: 10px;
 }
 
+.footer-tagline {
+  margin: 0;
+  font-size: 0.88rem;
+  color: rgba(255, 255, 255, 0.84);
+  line-height: 1.6;
+}
+
 .footer-col h4 {
   margin: 0 0 12px;
   font-size: 0.9rem;
@@ -734,10 +743,11 @@ body.discover-page {
 
 .footer-col a {
   display: block;
-  color: #9ba1b4;
+  color: rgba(255, 255, 255, 0.82);
   text-decoration: none;
   font-size: 0.88rem;
   margin-bottom: 8px;
+  transition: color 140ms ease;
 }
 
 .footer-col a:hover {
@@ -748,12 +758,16 @@ body.discover-page {
   max-width: 1240px;
   margin: 20px auto 0;
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  font-size: 0.82rem;
-  color: #888ea3;
+  font-size: 0.84rem;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.footer-bottom strong {
+  color: #ffffff;
 }
 
 @media (max-width: 920px) {
