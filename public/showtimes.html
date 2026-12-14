@@ -21,7 +21,7 @@
     }
     .hero-part-left {
       display: flex;
-      gap: 22px;
+      gap: 20px;
       align-items: center;
       padding-right: 24px;
       border-right: 1px solid var(--border-soft);
@@ -103,42 +103,46 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 6px 14px;
+      padding: 8px 16px;
       border-radius: 999px;
-      border: 1px solid var(--accent-crimson);
-      background: rgba(166, 27, 62, 0.07);
-      color: var(--accent-crimson);
-      font-size: 0.8rem;
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.82rem;
       font-weight: 600;
       text-decoration: none;
       transition: background 140ms ease, color 140ms ease;
     }
     .explore-btn:hover {
-      background: var(--accent-crimson);
+      background: var(--accent);
       color: #ffffff;
     }
     .date-strip {
       display: flex;
       gap: 10px;
-      margin: 6px 0;
+      margin: 4px 0;
+      overflow-x: auto;
+      scrollbar-width: none;
     }
+    .date-strip::-webkit-scrollbar { display: none; }
     .date-pill {
       display: flex;
       flex-direction: column;
       align-items: center;
-      min-width: 58px;
-      padding: 10px 12px;
+      min-width: 62px;
+      padding: 10px 14px;
       border-radius: 10px;
       border: 1px solid var(--border-strong);
       background: var(--bg-surface);
       color: var(--ink-main);
       cursor: pointer;
       font-family: 'Outfit', sans-serif;
+      flex-shrink: 0;
     }
     .date-pill.is-active {
-      background: var(--ink-main);
+      background: var(--accent);
       color: #ffffff;
-      border-color: var(--ink-main);
+      border-color: var(--accent);
     }
     .theatre-list {
       display: flex;
@@ -150,14 +154,14 @@
       grid-template-columns: 340px 1fr;
       gap: 24px;
       align-items: center;
-      padding: 22px 24px;
+      padding: 20px 22px;
       border-radius: 14px;
       background: var(--bg-surface);
       border: 1px solid var(--border-soft);
     }
     .theatre-name {
       margin: 0 0 6px;
-      font-size: 1.05rem;
+      font-size: 1.02rem;
       font-weight: 700;
       color: var(--ink-main);
     }
@@ -168,14 +172,14 @@
     .slots-wrap {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
     }
     .slot-btn {
       display: flex;
       flex-direction: column;
       align-items: center;
-      min-width: 108px;
-      padding: 10px 14px;
+      min-width: 104px;
+      padding: 10px 12px;
       border-radius: 10px;
       border: 1px solid var(--border-strong);
       background: var(--bg-page);
@@ -184,36 +188,52 @@
       transition: border-color 140ms ease, background 140ms ease;
     }
     .slot-btn:hover {
-      border-color: var(--accent-crimson);
+      border-color: var(--accent);
       background: #ffffff;
     }
     .slot-time {
       font-weight: 700;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
     }
     .slot-fmt {
       font-size: 0.72rem;
-      color: var(--accent-crimson);
+      color: var(--accent);
       font-weight: 600;
       margin-top: 2px;
     }
     @media (max-width: 960px) {
       .showtime-hero {
         grid-template-columns: 1fr;
-        gap: 20px;
-        padding: 20px;
+        gap: 18px;
+        padding: 18px;
       }
       .hero-part-left {
         padding-right: 0;
-        padding-bottom: 18px;
+        padding-bottom: 16px;
         border-right: 0;
         border-bottom: 1px solid var(--border-soft);
+      }
+      .showtime-poster {
+        width: 92px;
+        height: 134px;
       }
       .credits-grid {
         grid-template-columns: 1fr;
       }
+      .hero-right-foot {
+        justify-content: flex-start;
+      }
       .theatre-row {
         grid-template-columns: 1fr;
+        gap: 14px;
+        padding: 16px;
+      }
+      .slots-wrap {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+      }
+      .slot-btn {
+        min-width: 0;
       }
     }
   </style>
@@ -241,13 +261,13 @@
     </nav>
   </header>
 
-  <main class="disc-main" style="gap: 24px;">
+  <main class="disc-main" style="gap: 22px;">
     <section id="movieHeader" class="showtime-hero" aria-label="Movie overview">
       <div class="hero-part-left">
         <img id="moviePoster" class="showtime-poster" referrerpolicy="no-referrer" src="" alt="" />
         <div>
-          <h1 id="movieTitle" class="section-title" style="font-size: 1.9rem; line-height: 1.15;">Loading…</h1>
-          <p id="movieSub" style="margin: 6px 0 0; font-size: 0.9rem; color: var(--ink-muted);"></p>
+          <h1 id="movieTitle" class="section-title" style="font-size: clamp(1.35rem, 3vw, 1.9rem); line-height: 1.15;">Loading…</h1>
+          <p id="movieSub" style="margin: 6px 0 0; font-size: 0.86rem; color: var(--ink-muted);"></p>
           <div id="imdbBadge" class="imdb-pill" style="display: none;">
             <span class="imdb-tag">IMDb</span>
             <span class="imdb-star" aria-hidden="true">★</span>

@@ -9,14 +9,18 @@ export class SeatCanvasEngine {
     this.maxSeats = 8;
     this.selectedIds = new Set();
     this.hoveredSeat = null;
+    this.inspectedSeat = null;
 
     this.scale = 1;
     this.offsetX = 0;
     this.offsetY = 0;
+
+    this.activePointers = new Map();
     this.isDragging = false;
     this.dragMoved = false;
     this.lastX = 0;
     this.lastY = 0;
+    this.lastPinchDist = 0;
 
     this.seats = this.buildSeats();
     this.heatmapCanvas = this.buildSoundHeatmapCanvas();
@@ -105,40 +109,34 @@ export class SeatCanvasEngine {
     const distR = Math.hypot(x - rightSpk.x, y - rightSpk.y);
     const avgDist = (distL + distR) / 2;
 
-    // Distance normalized from front row (0) to back wall (1)
     const firstY = this.venue.tiers[0]?.startY ?? 5;
     const distNorm = this.clamp((y - firstY) / Math.max(4, h - firstY - 1), 0, 1);
 
-    // Real physical stereo balance shift based on seat position across the hall
     const pan = Number(this.clamp(normX * 0.88, -0.88, 0.88).toFixed(2));
-
-    // Off-axis speaker dispersion + distance air absorption + pillar acoustic shadow
     const sidePenalty = Math.abs(normX);
     const pillarPenalty = (100 - visibilityPct) / 100;
     const baseCutoff = 16500 - sidePenalty * 8800 - distNorm * 6200 - pillarPenalty * 7500;
     const cutoffHz = Math.round(this.clamp(baseCutoff, 1150, 16500));
 
-    // Inverse-square loudness curve (front louder, back quieter, behind pillar attenuated)
     const refDist = Math.max(5.5, h * 0.42);
     const rawGain = (refDist / Math.max(2.6, avgDist)) * (1 - pillarPenalty * 0.25);
     const gain = Number(this.clamp(rawGain * 0.68, 0.18, 0.96).toFixed(3));
     const gainDb = Number((20 * Math.log10(gain / 0.68)).toFixed(1));
 
-    // Direct-to-reverb ratio (dry in front, balanced mid-hall, reverberant in back/corners)
     const reverbMix = Number(
       this.clamp(0.08 + distNorm * 0.52 + sidePenalty * 0.14, 0.08, 0.76).toFixed(2)
     );
 
-    // Low-frequency boundary resonance near back & side walls
     const bassBoostDb = Number(
       this.clamp((distNorm > 0.65 ? (distNorm - 0.65) * 14 : 0) + sidePenalty * 3.5, 0, 7.5).toFixed(1)
     );
 
-    // Sweet spot acoustic score (0–100)
     const idealDistScore = 1 - Math.abs(distNorm - 0.46) * 1.05;
     const symmetryScore = 1 - sidePenalty * 0.62;
     const clarityScore = (cutoffHz - 1150) / (16500 - 1150);
-    const rawScore = (idealDistScore * 0.42 + symmetryScore * 0.34 + clarityScore * 0.24) * 100 - pillarPenalty * 22;
+    const rawScore =
+      (idealDistScore * 0.42 + symmetryScore * 0.34 + clarityScore * 0.24) * 100 -
+      pillarPenalty * 22;
     const score = Math.round(this.clamp(rawScore, 34, 99));
 
     const label =
@@ -208,10 +206,10 @@ export class SeatCanvasEngine {
         const { score } = this.computeAcoustics(wx, wy, 100);
         const t = this.clamp((score - 42) / 56, 0, 1);
 
-        // Warm light-theme acoustic palette: soft amber-rose (weak) -> vibrant emerald (sweet spot)
-        const r = Math.round(217 + (21 - 217) * t);
-        const g = Math.round(119 + (128 - 119) * t);
-        const b = Math.round(6 + (61 - 6) * t);
+        // Warm ochre (weak) -> rich peacock teal (sweet spot)
+        const r = Math.round(217 + (13 - 217) * t);
+        const g = Math.round(119 + (110 - 119) * t);
+        const b = Math.round(6 + (110 - 6) * t);
         const a = Math.round(48 + t * 115);
 
         const idx = (py * cols + px) * 4;
@@ -250,12 +248,13 @@ export class SeatCanvasEngine {
     const worldW = this.venue.widthMetres * ppm;
     const worldH = this.venue.heightMetres * ppm;
 
-    const padTop = 88;
-    const padBottom = 64;
-    const padX = 48;
+    const isMobile = cw <= 640;
+    const padTop = isMobile ? 104 : 84;
+    const padBottom = isMobile ? 54 : 62;
+    const padX = isMobile ? 16 : 44;
 
-    const availW = Math.max(200, cw - padX * 2);
-    const availH = Math.max(200, ch - padTop - padBottom);
+    const availW = Math.max(180, cw - padX * 2);
+    const availH = Math.max(160, ch - padTop - padBottom);
     this.scale = Math.min(availW / worldW, availH / worldH, 1.35);
 
     this.offsetX = (cw - worldW * this.scale) / 2;
@@ -285,10 +284,11 @@ export class SeatCanvasEngine {
     this.render();
   }
 
-  findSeatAt(sx, sy) {
+  findSeatAt(sx, sy, isTouch = false) {
     const { x, y } = this.screenToWorld(sx, sy);
+    const hitR = isTouch ? 0.58 : 0.45;
     let closest = null;
-    let bestDistSq = 0.44 * 0.44;
+    let bestDistSq = hitR * hitR;
 
     for (const s of this.seats) {
       const dSq = (s.x - x) ** 2 + (s.y - y) ** 2;
@@ -301,7 +301,14 @@ export class SeatCanvasEngine {
   }
 
   toggleSeat(seat) {
-    if (!seat || seat.taken) return;
+    if (!seat) return;
+    this.inspectedSeat = seat;
+    this.callbacks.onHover?.(seat);
+
+    if (seat.taken) {
+      this.render();
+      return;
+    }
 
     if (this.selectedIds.has(seat.id)) {
       this.selectedIds.delete(seat.id);
@@ -340,22 +347,47 @@ export class SeatCanvasEngine {
     window.addEventListener('resize', this.onResize);
 
     this.canvas.addEventListener('pointerdown', (e) => {
-      this.isDragging = true;
-      this.dragMoved = false;
-      this.lastX = e.clientX;
-      this.lastY = e.clientY;
-      this.canvas.classList.add('is-dragging');
+      this.canvas.setPointerCapture?.(e.pointerId);
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (this.activePointers.size === 1) {
+        this.isDragging = true;
+        this.dragMoved = false;
+        this.lastX = e.clientX;
+        this.lastY = e.clientY;
+        this.canvas.classList.add('is-dragging');
+      } else if (this.activePointers.size === 2) {
+        this.isDragging = false;
+        this.dragMoved = true;
+        const pts = [...this.activePointers.values()];
+        this.lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      }
     });
 
-    window.addEventListener('pointermove', (e) => {
+    this.canvas.addEventListener('pointermove', (e) => {
       const rect = this.canvas.getBoundingClientRect();
-      const sx = e.clientX - rect.left;
-      const sy = e.clientY - rect.top;
 
-      if (this.isDragging) {
+      if (this.activePointers.has(e.pointerId)) {
+        this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+
+      // Two-finger pinch-to-zoom on mobile
+      if (this.activePointers.size === 2) {
+        const pts = [...this.activePointers.values()];
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        if (this.lastPinchDist > 0 && dist > 0) {
+          const midX = (pts[0].x + pts[1].x) / 2 - rect.left;
+          const midY = (pts[0].y + pts[1].y) / 2 - rect.top;
+          this.zoomAt(midX, midY, dist / this.lastPinchDist);
+        }
+        this.lastPinchDist = dist;
+        return;
+      }
+
+      if (this.isDragging && this.activePointers.size === 1) {
         const dx = e.clientX - this.lastX;
         const dy = e.clientY - this.lastY;
-        if (Math.hypot(dx, dy) > 3) this.dragMoved = true;
+        if (Math.hypot(dx, dy) > 5) this.dragMoved = true;
         this.offsetX += dx;
         this.offsetY += dy;
         this.lastX = e.clientX;
@@ -364,39 +396,58 @@ export class SeatCanvasEngine {
         return;
       }
 
-      if (sx < 0 || sy < 0 || sx > rect.width || sy > rect.height) {
-        if (this.hoveredSeat) {
-          this.hoveredSeat = null;
-          this.callbacks.onHover?.(null);
+      // Desktop hover inspection
+      if (e.pointerType === 'mouse') {
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        const hit = this.findSeatAt(sx, sy, false);
+        this.canvas.classList.toggle('is-pointer', Boolean(hit));
+        if (hit !== this.hoveredSeat) {
+          this.hoveredSeat = hit;
+          if (hit) this.inspectedSeat = hit;
+          this.callbacks.onHover?.(hit);
           this.render();
         }
-        return;
+      }
+    });
+
+    const handlePointerEnd = (e) => {
+      const wasSingleTap = !this.dragMoved && this.activePointers.size === 1;
+      this.activePointers.delete(e.pointerId);
+
+      if (this.activePointers.size < 2) {
+        this.lastPinchDist = 0;
+      }
+      if (this.activePointers.size === 0) {
+        this.isDragging = false;
+        this.canvas.classList.remove('is-dragging');
       }
 
-      const hit = this.findSeatAt(sx, sy);
-      this.canvas.classList.toggle('is-pointer', Boolean(hit));
-      if (hit !== this.hoveredSeat) {
-        this.hoveredSeat = hit;
-        this.callbacks.onHover?.(hit);
+      if (wasSingleTap && e.type === 'pointerup') {
+        const rect = this.canvas.getBoundingClientRect();
+        const hit = this.findSeatAt(
+          e.clientX - rect.left,
+          e.clientY - rect.top,
+          e.pointerType === 'touch'
+        );
+        if (hit) this.toggleSeat(hit);
+      }
+    };
+
+    this.canvas.addEventListener('pointerup', handlePointerEnd);
+    this.canvas.addEventListener('pointercancel', handlePointerEnd);
+
+    this.canvas.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse' && this.hoveredSeat) {
+        this.hoveredSeat = null;
+        this.callbacks.onHover?.(null);
         this.render();
       }
     });
 
-    window.addEventListener('pointerup', () => {
-      this.isDragging = false;
-      this.canvas.classList.remove('is-dragging');
-    });
-
-    this.canvas.addEventListener('click', (e) => {
-      if (this.dragMoved) return;
-      const rect = this.canvas.getBoundingClientRect();
-      const hit = this.findSeatAt(e.clientX - rect.left, e.clientY - rect.top);
-      if (hit) this.toggleSeat(hit);
-    });
-
     this.canvas.addEventListener('dblclick', (e) => {
       const rect = this.canvas.getBoundingClientRect();
-      const hit = this.findSeatAt(e.clientX - rect.left, e.clientY - rect.top);
+      const hit = this.findSeatAt(e.clientX - rect.left, e.clientY - rect.top, false);
       if (hit) this.callbacks.onSeatDoubleClick?.(hit);
     });
 
@@ -428,12 +479,10 @@ export class SeatCanvasEngine {
     const ppm = this.venue.pixelsPerMetre || 30;
     const unit = ppm * this.scale;
 
-    // Warm light alabaster stage backdrop
     ctx.clearRect(0, 0, cw, ch);
     ctx.fillStyle = '#f3efe6';
     ctx.fillRect(0, 0, cw, ch);
 
-    // Hall architectural floor boundary
     const hallTopLeft = this.worldToScreen(0.8, (this.venue.stage?.y ?? 2) + 1.2);
     const hallW = (this.venue.widthMetres - 1.6) * unit;
     const hallH = (this.venue.heightMetres - ((this.venue.stage?.y ?? 2) + 1.8)) * unit;
@@ -446,7 +495,6 @@ export class SeatCanvasEngine {
     ctx.fill();
     ctx.stroke();
 
-    // Sound Mode acoustic heatmap & speaker cones
     if (this.mode === 'sound') {
       ctx.save();
       ctx.beginPath();
@@ -468,9 +516,9 @@ export class SeatCanvasEngine {
         ctx.moveTo(p.x, p.y);
         ctx.arc(p.x, p.y, coneR, radAngle - halfSpread, radAngle + halfSpread);
         ctx.closePath();
-        ctx.fillStyle = 'rgba(21, 128, 61, 0.08)';
+        ctx.fillStyle = 'rgba(13, 110, 110, 0.09)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(21, 128, 61, 0.25)';
+        ctx.strokeStyle = 'rgba(13, 110, 110, 0.28)';
         ctx.lineWidth = 1;
         ctx.stroke();
 
@@ -482,7 +530,6 @@ export class SeatCanvasEngine {
       });
     }
 
-    // Screen / Stage bar
     const st = this.venue.stage;
     const stL = this.worldToScreen(st.x1, st.y);
     const stR = this.worldToScreen(st.x2, st.y);
@@ -503,8 +550,7 @@ export class SeatCanvasEngine {
       stL.y
     );
 
-    // Tier labels & row letters
-    ctx.font = `600 ${Math.max(10, Math.round(10.5 * Math.min(1.2, this.scale)))}px Outfit, sans-serif`;
+    ctx.font = `600 ${Math.max(9.5, Math.round(10.5 * Math.min(1.2, this.scale)))}px Outfit, sans-serif`;
     for (const tier of this.venue.tiers || []) {
       const labelPos = this.worldToScreen(this.venue.widthMetres / 2, tier.startY - 0.65);
       ctx.fillStyle = '#5a5f70';
@@ -527,8 +573,7 @@ export class SeatCanvasEngine {
       });
     }
 
-    // Sightline rays (in Seat preview mode) OR acoustic ripples (in Sound mode)
-    const activeSeat = this.hoveredSeat;
+    const activeSeat = this.hoveredSeat || this.inspectedSeat;
     if (activeSeat && this.mode === 'sightlines') {
       const sp = this.worldToScreen(activeSeat.x, activeSeat.y);
       activeSeat.sightline.rays.forEach((ray) => {
@@ -537,8 +582,8 @@ export class SeatCanvasEngine {
         ctx.moveTo(sp.x, sp.y);
         ctx.lineTo(tp.x, tp.y);
         ctx.strokeStyle = ray.blocked
-          ? 'rgba(220, 38, 38, 0.34)'
-          : 'rgba(21, 128, 61, 0.24)';
+          ? 'rgba(217, 119, 6, 0.42)'
+          : 'rgba(13, 110, 110, 0.25)';
         ctx.lineWidth = ray.blocked ? 1.5 : 1.1;
         ctx.stroke();
       });
@@ -547,13 +592,12 @@ export class SeatCanvasEngine {
       [0.85, 1.45].forEach((rMul, idx) => {
         ctx.beginPath();
         ctx.arc(sp.x, sp.y, rMul * unit, 0, Math.PI * 2);
-        ctx.strokeStyle = idx === 0 ? 'rgba(166, 27, 62, 0.45)' : 'rgba(166, 27, 62, 0.2)';
+        ctx.strokeStyle = idx === 0 ? 'rgba(13, 110, 110, 0.5)' : 'rgba(13, 110, 110, 0.22)';
         ctx.lineWidth = 1.5;
         ctx.stroke();
       });
     }
 
-    // Pillars
     for (const p of this.venue.pillars || []) {
       const pp = this.worldToScreen(p.x, p.y);
       const pr = Math.max(7, p.radius * unit);
@@ -571,12 +615,11 @@ export class SeatCanvasEngine {
       ctx.fillText(p.label, pp.x, pp.y + pr + 10);
     }
 
-    // Seats
     const seatR = Math.max(5.5, 0.34 * unit);
     for (const s of this.seats) {
       const sp = this.worldToScreen(s.x, s.y);
       const isSelected = this.selectedIds.has(s.id);
-      const isHovered = this.hoveredSeat && this.hoveredSeat.id === s.id;
+      const isFocused = activeSeat && activeSeat.id === s.id;
 
       ctx.beginPath();
       ctx.arc(sp.x, sp.y, seatR, 0, Math.PI * 2);
@@ -594,9 +637,9 @@ export class SeatCanvasEngine {
         ctx.textBaseline = 'middle';
         ctx.fillText('×', sp.x, sp.y + 0.5);
       } else if (isSelected) {
-        ctx.fillStyle = '#a61b3e';
+        ctx.fillStyle = '#0d6e6e';
         ctx.fill();
-        ctx.strokeStyle = '#6f0f28';
+        ctx.strokeStyle = '#084747';
         ctx.lineWidth = 1.5;
         ctx.stroke();
 
@@ -608,8 +651,8 @@ export class SeatCanvasEngine {
       } else {
         ctx.fillStyle = '#ffffff';
         ctx.fill();
-        ctx.strokeStyle = isHovered ? '#151720' : '#aba292';
-        ctx.lineWidth = isHovered ? 2.2 : 1.25;
+        ctx.strokeStyle = isFocused ? '#0d6e6e' : '#aba292';
+        ctx.lineWidth = isFocused ? 2.2 : 1.25;
         ctx.stroke();
       }
     }

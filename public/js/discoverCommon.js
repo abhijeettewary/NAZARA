@@ -57,6 +57,7 @@ export function createHeroCarousel() {
   let slides = [];
   let idx = 0;
   let timer = null;
+  let touchStartX = 0;
 
   function render(nextIdx) {
     if (!slides.length) {
@@ -73,7 +74,7 @@ export function createHeroCarousel() {
     meta.textContent = v.subtitle;
     desc.textContent = v.description;
     bookBtn.href = getEventLink(v);
-    bookBtn.textContent = v.type === 'movie' ? 'Select theatre' : 'Book seats';
+    bookBtn.textContent = 'Book now';
     price.textContent = `₹${getMinPrice(v).toLocaleString('en-IN')} onwards`;
     poster.referrerPolicy = 'no-referrer';
     poster.src = v.posterUrl;
@@ -106,6 +107,26 @@ export function createHeroCarousel() {
       resetTimer();
     }
   });
+
+  // Mobile touch swipe left/right on hero carousel
+  carousel.addEventListener(
+    'touchstart',
+    (e) => {
+      touchStartX = e.changedTouches[0].clientX;
+    },
+    { passive: true }
+  );
+  carousel.addEventListener(
+    'touchend',
+    (e) => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(dx) > 45 && slides.length > 1) {
+        render(dx < 0 ? idx + 1 : idx - 1);
+        resetTimer();
+      }
+    },
+    { passive: true }
+  );
 
   return {
     setSlides(items) {

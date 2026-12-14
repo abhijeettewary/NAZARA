@@ -3,149 +3,147 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NAZARA — Sign in</title>
+  <title>NAZARA — Sign in & Preview Every Seat</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Outfit:wght@400;500;600&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Outfit:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css" />
-  <link rel="stylesheet" href="/css/auth.css" />
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
       }
     }
   </script>
 </head>
-<body class="lights-down">
+<body>
   <main class="auth-shell">
-    <section class="auth-showcase" aria-label="3D theatre preview">
-      <div id="auth3dBg" class="auth-3d-bg" aria-hidden="true"></div>
+    <section class="auth-cinema-stage" aria-label="Interactive 3D theatre and auditorium preview">
+      <div id="authCinemaViewport" class="auth-cinema-viewport"></div>
 
-      <header class="auth-brand">
-        <a href="/" class="auth-brand-mark">NAZARA</a>
-      </header>
+      <div class="auth-cinema-overlay">
+        <div class="auth-cinema-top">
+          <a href="/des.html" class="auth-brand">NAZARA</a>
+          <span class="auth-drag-pill">
+            <svg class="rotate-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+            <span>Drag to move</span>
+          </span>
+        </div>
 
-      <div class="auth-editorial">
-        <span class="auth-kicker">Real Sightlines · 3D Seat View · Live Sound</span>
-        <h2 class="auth-headline">Step inside the hall before you pick your seat.</h2>
-        <p class="auth-caption">
-          Preview the exact screen angle, check acoustic balance, and inspect your view in 3D before paying.
-        </p>
+        <div class="auth-cinema-bottom">
+          <h1>Every great show starts with the right view.</h1>
+        </div>
       </div>
     </section>
 
     <section class="auth-panel" aria-label="Account access">
       <div class="auth-card">
-        <div class="auth-head">
-          <h1 id="authHeading">Sign in</h1>
-          <p id="authSub" class="t-16 muted" style="margin: 0;">Access your tickets and saved venues.</p>
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button id="tabLogin" class="auth-tab is-active" type="button" role="tab" aria-selected="true">Sign in</button>
+          <button id="tabSignup" class="auth-tab" type="button" role="tab" aria-selected="false">Create account</button>
         </div>
 
-        <form id="authForm" class="auth-form" novalidate>
-          <div id="nameField" class="field is-hidden">
-            <label for="nameInput">Full name</label>
-            <input id="nameInput" class="input" type="text" placeholder="Your name" autocomplete="name" />
+        <h2 id="authHeading" class="auth-heading">Welcome back</h2>
+        <p id="authSub" class="auth-sub">Sign in to continue booking movies & live events.</p>
+
+        <form id="authForm" class="auth-form">
+          <div id="nameGroup" class="field-group" style="display: none;">
+            <label for="authName" class="field-label">Full name</label>
+            <input id="authName" class="input" type="text" placeholder="Enter your name" autocomplete="name" />
           </div>
 
-          <div class="field">
-            <label for="emailInput">Email</label>
-            <input id="emailInput" class="input" type="email" placeholder="you@example.com" autocomplete="email" required />
+          <div class="field-group">
+            <label for="authEmail" class="field-label">Email address</label>
+            <input id="authEmail" class="input" type="email" placeholder="you@example.com" autocomplete="email" required />
           </div>
 
-          <div class="field">
-            <label for="passwordInput">Password</label>
-            <input id="passwordInput" class="input" type="password" placeholder="••••••••" autocomplete="current-password" required />
+          <div class="field-group">
+            <label for="authPassword" class="field-label">Password</label>
+            <input id="authPassword" class="input" type="password" placeholder="Minimum 6 characters" autocomplete="current-password" minlength="6" required />
           </div>
 
-          <p id="authError" class="auth-error" role="alert"></p>
+          <p id="authStatus" class="auth-status" role="status"></p>
 
-          <button id="submitBtn" class="btn btn-primary" type="submit">Sign in</button>
+          <button id="authSubmitBtn" class="btn btn-primary" type="submit">Sign in</button>
         </form>
 
         <div class="auth-divider">or</div>
 
-        <button id="guestBtn" class="btn btn-secondary" type="button">Continue as guest</button>
+        <button id="guestBtn" class="btn btn-secondary auth-guest-btn" type="button">
+          Continue as guest →
+        </button>
 
-        <div class="auth-switch">
-          <span id="switchPrompt">New to NAZARA?</span>
-          <button id="switchModeBtn" class="auth-link-btn" type="button">Create an account</button>
-        </div>
+        <p class="auth-credit">Made by <strong>Abhijeet Tewary</strong></p>
       </div>
-
-      <footer class="auth-credit">
-        Made by <strong>Abhijeet Tewary</strong>
-      </footer>
     </section>
   </main>
 
   <script type="module">
-    import { AuthCinemaPan } from '/js/authDemo.js';
+    import { AuthCinema3D } from '/js/authCinema3d.js';
 
-    new AuthCinemaPan(document.getElementById('auth3dBg'));
+    const viewport = document.getElementById('authCinemaViewport');
+    const cinema3d = new AuthCinema3D(viewport);
+    window.addEventListener('beforeunload', () => cinema3d.dispose());
 
+    const tabLogin = document.getElementById('tabLogin');
+    const tabSignup = document.getElementById('tabSignup');
     const authHeading = document.getElementById('authHeading');
     const authSub = document.getElementById('authSub');
-    const nameField = document.getElementById('nameField');
-    const nameInput = document.getElementById('nameInput');
-    const emailInput = document.getElementById('emailInput');
-    const passwordInput = document.getElementById('passwordInput');
-    const authError = document.getElementById('authError');
-    const submitBtn = document.getElementById('submitBtn');
-    const switchPrompt = document.getElementById('switchPrompt');
-    const switchModeBtn = document.getElementById('switchModeBtn');
+    const nameGroup = document.getElementById('nameGroup');
+    const authName = document.getElementById('authName');
+    const authEmail = document.getElementById('authEmail');
+    const authPassword = document.getElementById('authPassword');
+    const authSubmitBtn = document.getElementById('authSubmitBtn');
+    const authStatus = document.getElementById('authStatus');
     const authForm = document.getElementById('authForm');
     const guestBtn = document.getElementById('guestBtn');
 
-    let isSignUp = false;
+    let isSignup = false;
 
-    switchModeBtn.addEventListener('click', () => {
-      isSignUp = !isSignUp;
-      authError.textContent = '';
-      nameField.classList.toggle('is-hidden', !isSignUp);
-      authHeading.textContent = isSignUp ? 'Create an account' : 'Sign in';
-      authSub.textContent = isSignUp
-        ? 'Book seats with real sightlines and 3D previews.'
-        : 'Access your tickets and saved venues.';
-      submitBtn.textContent = isSignUp ? 'Create account' : 'Sign in';
-      switchPrompt.textContent = isSignUp ? 'Already have an account?' : 'New to NAZARA?';
-      switchModeBtn.textContent = isSignUp ? 'Sign in' : 'Create an account';
-      passwordInput.autocomplete = isSignUp ? 'new-password' : 'current-password';
-    });
+    function setMode(signupMode) {
+      isSignup = signupMode;
+      tabLogin.classList.toggle('is-active', !isSignup);
+      tabSignup.classList.toggle('is-active', isSignup);
+      tabLogin.setAttribute('aria-selected', String(!isSignup));
+      tabSignup.setAttribute('aria-selected', String(isSignup));
+
+      nameGroup.style.display = isSignup ? 'flex' : 'none';
+      authName.required = isSignup;
+      authPassword.autocomplete = isSignup ? 'new-password' : 'current-password';
+      authHeading.textContent = isSignup ? 'Create your account' : 'Welcome back';
+      authSub.textContent = isSignup
+        ? 'Join NAZARA to save seats, reviews, and bookings.'
+        : 'Sign in to continue booking movies & live events.';
+      authSubmitBtn.textContent = isSignup ? 'Create account' : 'Sign in';
+      authStatus.textContent = '';
+    }
+
+    tabLogin.addEventListener('click', () => setMode(false));
+    tabSignup.addEventListener('click', () => setMode(true));
 
     authForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      authError.textContent = '';
-
-      const name = nameInput.value.trim();
-      const email = emailInput.value.trim();
-      const password = passwordInput.value;
-
-      if (isSignUp && name.length < 2) {
-        authError.textContent = 'Please enter your name.';
-        nameInput.focus();
-        return;
-      }
-      if (!email || !email.includes('@')) {
-        authError.textContent = 'Please enter a valid email address.';
-        emailInput.focus();
-        return;
-      }
-      if (password.length < 6) {
-        authError.textContent = 'Password must be at least 6 characters.';
-        passwordInput.focus();
-        return;
-      }
+      const email = authEmail.value.trim().toLowerCase();
+      const rawName = authName.value.trim();
+      const displayName = rawName || email.split('@')[0];
 
       localStorage.setItem(
         'nazara_user',
-        JSON.stringify({ name: isSignUp ? name : email.split('@')[0], email, guest: false })
+        JSON.stringify({ name: displayName, email, guest: false })
       );
+      authStatus.textContent = isSignup ? 'Account created! Redirecting…' : 'Signed in! Redirecting…';
       window.location.href = '/des.html';
     });
 
     guestBtn.addEventListener('click', () => {
-      localStorage.setItem('nazara_user', JSON.stringify({ name: 'Guest', guest: true }));
+      localStorage.setItem(
+        'nazara_user',
+        JSON.stringify({ name: 'Guest', email: '', guest: true })
+      );
       window.location.href = '/des.html';
     });
   </script>

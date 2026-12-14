@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>NAZARA — Choose seats</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -66,7 +66,7 @@
         <span>Weaker</span>
         <span class="sound-gradient"></span>
         <span>Sweet spot</span>
-        <span id="soundLiveReadout" class="sound-live-readout">Move over seats to hear acoustics</span>
+        <span id="soundLiveReadout" class="sound-live-readout">Tap or hover seats to hear sound</span>
         <button id="muteAudioBtn" class="sound-mute-btn" type="button">Mute</button>
       </div>
     </section>
@@ -75,9 +75,12 @@
       <div class="inspector-head">
         <div>
           <div id="hoverSeatCode" class="mono inspector-seat">—</div>
-          <div id="hoverSeatTier" class="t-14 muted">Hover a seat · Double-click for 3D view</div>
+          <div id="hoverSeatTier" class="t-14 muted">Tap or hover a seat</div>
         </div>
-        <div id="hoverSeatPrice" class="mono inspector-price"></div>
+        <div class="inspector-head-right">
+          <div id="hoverSeatPrice" class="mono inspector-price"></div>
+          <button id="open3dBtn" class="open-3d-btn" type="button" disabled>3D View</button>
+        </div>
       </div>
 
       <div id="povBox" class="pov-box">
@@ -103,7 +106,7 @@
       <div id="gaugesBox" class="gauges">
         <div class="gauge-row">
           <div class="gauge-meta">
-            <span>Stage / Screen in frame (estimate)</span>
+            <span>Stage / Screen in frame</span>
             <span id="visValue" class="mono">—</span>
           </div>
           <div class="gauge-track"><div id="visBar" class="gauge-fill"></div></div>
@@ -119,7 +122,7 @@
 
         <div class="gauge-row">
           <div class="gauge-meta">
-            <span>Viewing angle (estimate)</span>
+            <span>Viewing angle</span>
             <span id="neckValue" class="mono">—</span>
           </div>
           <div class="gauge-track"><div id="neckBar" class="gauge-fill"></div></div>
@@ -145,7 +148,7 @@
       <header class="preview-3d-head">
         <div>
           <strong id="modal3dTitle" class="mono t-20">Seat —</strong>
-          <span id="modal3dMeta" class="t-14 muted" style="margin-left: 12px;"></span>
+          <span id="modal3dMeta" class="t-14 muted" style="margin-left: 10px;"></span>
         </div>
         <button id="close3dBtn" class="btn btn-secondary" type="button">Close</button>
       </header>
@@ -158,7 +161,7 @@
       <footer class="preview-3d-foot">
         <div id="modal3dStats" class="mono t-14 muted"></div>
         <div class="preview-3d-actions">
-          <button id="reset3dLookBtn" class="btn btn-secondary" type="button">Recenter view</button>
+          <button id="reset3dLookBtn" class="btn btn-secondary" type="button">Recenter</button>
           <button id="toggle3dSeatBtn" class="btn btn-primary" type="button">Add seat</button>
         </div>
       </footer>
@@ -194,6 +197,7 @@
     const hoverSeatCode = document.getElementById('hoverSeatCode');
     const hoverSeatTier = document.getElementById('hoverSeatTier');
     const hoverSeatPrice = document.getElementById('hoverSeatPrice');
+    const open3dBtn = document.getElementById('open3dBtn');
     const visValue = document.getElementById('visValue');
     const visBar = document.getElementById('visBar');
     const soundValue = document.getElementById('soundValue');
@@ -216,11 +220,12 @@
     const spatialAudio = new SpatialAudioEngine();
     let currentMode = 'sightlines';
     let lastListeningSeat = null;
+    let inspectedSeat = null;
 
     function formatPan(pan) {
       if (Math.abs(pan) < 0.09) return 'Center';
       const pct = Math.round(Math.abs(pan) * 100);
-      return pan < 0 ? `${pct}% Left` : `${pct}% Right`;
+      return pan < 0 ? `${pct}% L` : `${pct}% R`;
     }
 
     function updateAcousticReadout(seat) {
@@ -233,7 +238,7 @@
       acPanVal.textContent = panText;
       acClarityVal.textContent = khzText;
       acLevelVal.textContent = dbText;
-      soundLiveReadout.textContent = `Listening ${seat.id} · ${panText} · ${khzText} · ${dbText}`;
+      soundLiveReadout.textContent = `${seat.id} · ${panText} · ${khzText} · ${dbText}`;
     }
 
     function drawPov(seat, venue) {
@@ -247,7 +252,7 @@
       if (!seat || !venue) {
         povCtx.strokeStyle = 'rgba(232, 233, 242, 0.16)';
         povCtx.strokeRect(44, 24, w - 88, h - 48);
-        povCaption.textContent = 'Hover a seat · Double-click for 3D view';
+        povCaption.textContent = 'Hover or tap a seat · Click 3D View';
         return;
       }
 
@@ -315,7 +320,7 @@
         povCtx.fillStyle = '#473122';
         povCtx.fillRect(frameX - 6, frameY + frameH - 7, frameW + 12, 9);
 
-        povCtx.fillStyle = style === 'science-city-grand' ? '#1c2b4f' : '#6e0d1c';
+        povCtx.fillStyle = style === 'science-city-grand' ? '#1c2b4f' : '#0b4747';
         povCtx.fillRect(frameX - 6, frameY - 4, 14, frameH + 4);
         povCtx.fillRect(frameX + frameW - 8, frameY - 4, 14, frameH + 4);
         povCtx.fillRect(frameX - 6, frameY - 4, frameW + 12, 10);
@@ -381,6 +386,7 @@
       studioControls.style.display = 'none';
       povBox.style.display = 'none';
       gaugesBox.style.display = 'none';
+      open3dBtn.style.display = 'none';
 
       openGroundTitle.textContent = `${venue.name} — Open Ground`;
       openGroundNotice.classList.add('is-visible');
@@ -482,49 +488,59 @@
       const preview3d = new Seat3DPreview(seat3dViewport);
       let active3dSeat = null;
 
+      function open3dForSeat(seat) {
+        if (!seat) return;
+        spatialAudio.stop();
+        active3dSeat = seat;
+        modal3dTitle.textContent = `Seat ${seat.id}`;
+        modal3dMeta.textContent = `${seat.tier} · ₹${seat.price.toLocaleString('en-IN')}`;
+        modal3dStats.textContent = `${seat.sightline.visibilityPct}% in frame · Sound ${seat.acoustics.score} · ${seat.sightline.neckAngleDeg}°`;
+        sync3dButton();
+        seat3dModal.showModal();
+        requestAnimationFrame(() => preview3d.open(seat, venue, engine.seats));
+      }
+
       const engine = new SeatCanvasEngine(canvas, venue, {
         onHover(seat) {
-          if (!seat) {
+          const displaySeat = seat || inspectedSeat;
+          if (!displaySeat) {
             hoverSeatCode.textContent = '—';
-            hoverSeatTier.textContent = 'Hover a seat · Double-click for 3D view';
+            hoverSeatTier.textContent = 'Tap or hover a seat';
             hoverSeatPrice.textContent = '';
+            open3dBtn.disabled = true;
             drawPov(null, venue);
             updateGauges(null);
-
-            if (currentMode === 'sound' && lastListeningSeat) {
-              spatialAudio.updateForSeat(lastListeningSeat);
-              updateAcousticReadout(lastListeningSeat);
-            }
             return;
           }
 
-          hoverSeatCode.textContent = seat.id;
-          hoverSeatTier.textContent = seat.taken ? `${seat.tier} · Taken` : seat.tier;
-          hoverSeatPrice.textContent = `₹${seat.price.toLocaleString('en-IN')}`;
-          drawPov(seat, venue);
-          updateGauges(seat);
-          updateAcousticReadout(seat);
+          if (seat) inspectedSeat = seat;
+          hoverSeatCode.textContent = displaySeat.id;
+          hoverSeatTier.textContent = displaySeat.taken
+            ? `${displaySeat.tier} · Taken`
+            : displaySeat.tier;
+          hoverSeatPrice.textContent = `₹${displaySeat.price.toLocaleString('en-IN')}`;
+          open3dBtn.disabled = false;
+          drawPov(displaySeat, venue);
+          updateGauges(displaySeat);
+          updateAcousticReadout(displaySeat);
 
           if (currentMode === 'sound') {
-            spatialAudio.updateForSeat(seat);
+            spatialAudio.updateForSeat(displaySeat);
           }
         },
         onSeatDoubleClick(seat) {
-          spatialAudio.stop();
-          active3dSeat = seat;
-          modal3dTitle.textContent = `Seat ${seat.id}`;
-          modal3dMeta.textContent = `${seat.tier} · ₹${seat.price.toLocaleString('en-IN')}`;
-          modal3dStats.textContent = `${seat.sightline.visibilityPct}% in frame · Sound ${seat.acoustics.score} · ${seat.sightline.neckAngleDeg}° (estimate)`;
-          sync3dButton();
-          seat3dModal.showModal();
-          requestAnimationFrame(() => preview3d.open(seat, venue, engine.seats));
+          open3dForSeat(seat);
         },
         onSelectionChange(seats, changedSeat) {
-          if (changedSeat && engine.selectedIds.has(changedSeat.id)) {
-            lastListeningSeat = changedSeat;
-            if (currentMode === 'sound') {
-              spatialAudio.updateForSeat(changedSeat);
-              updateAcousticReadout(changedSeat);
+          if (changedSeat) {
+            inspectedSeat = changedSeat;
+            open3dBtn.disabled = false;
+            if (engine.selectedIds.has(changedSeat.id)) {
+              lastListeningSeat = changedSeat;
+              if (currentMode === 'sound') {
+                spatialAudio.updateForSeat(changedSeat);
+                updateAcousticReadout(changedSeat);
+              }
             }
           } else if (seats.length > 0) {
             lastListeningSeat = seats[seats.length - 1];
@@ -557,10 +573,13 @@
         }
       });
 
-      // Default center-hall reference seat for Sound mode start
       const defaultCenterSeat =
         engine.seats[Math.floor(engine.seats.length * 0.5)] || engine.seats[0];
       lastListeningSeat = defaultCenterSeat;
+
+      open3dBtn.addEventListener('click', () => {
+        open3dForSeat(inspectedSeat || lastListeningSeat);
+      });
 
       function sync3dButton() {
         if (!active3dSeat) return;
@@ -588,7 +607,7 @@
           acousticDetailBar.classList.toggle('is-visible', isSound);
 
           if (isSound) {
-            const refSeat = engine.hoveredSeat || lastListeningSeat || defaultCenterSeat;
+            const refSeat = inspectedSeat || lastListeningSeat || defaultCenterSeat;
             spatialAudio.start(refSeat);
             updateAcousticReadout(refSeat);
           } else {
@@ -624,7 +643,7 @@
         preview3d.dispose();
         seat3dModal.close();
         if (currentMode === 'sound') {
-          spatialAudio.start(lastListeningSeat || defaultCenterSeat);
+          spatialAudio.start(inspectedSeat || lastListeningSeat || defaultCenterSeat);
         }
       });
 
